@@ -29,6 +29,12 @@ info:
     Цаг бүр ISO 8601, офсеттэй. Хариу Улаанбаатарын цагаар (`+08:00`) буцна; хүсэлтэд ямар ч офсет
     зөвшөөрнө, офсетгүй эсвэл байхгүй огноог `422 date_expected`-ээр татгалзана.
 
+    ## Захиалга
+
+    Худалдан авагч нэвтрэхгүй: `/public/*` route нээлттэй (`x-permission: null`). Захиалга үүсэхэд хувийн
+    `token` нэг л удаа буцна; захиалгын холбоос `/public/orders/{token}`. Token-ийг алдвал сэргээхгүй, тиймээс
+    frontend хэрэглэгчид шууд хадгалуулна. IP тус бүр 10 минутад 5 захиалга үүсгэнэ (`429 rate_limited`).
+
     ## Хүсэлтийн дугаар
 
     Хариу бүр `X-Request-Id` header-тэй; алдааны `requestId` түүнтэй ижил. Frontend өөрийн
@@ -51,6 +57,9 @@ tags:
   - name: EVENT
     x-module: events
     description: EVENT-ийн тохиргоо, хүний дээд тооны түүх, шалгагчийн томилгоо.
+  - name: Захиалга
+    x-module: orders
+    description: Нийтэд харагдах EVENT, худалдан авагчийн захиалга ба хувийн холбоос.
 paths:
   /health:
     get:
@@ -450,6 +459,110 @@ paths:
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/Problem' }
+  /public/events:
+    get:
+      tags: [Захиалга]
+      operationId: listPublicEvents
+      summary: Захиалах боломжтой EVENT-үүд
+      description: Эхлээгүй EVENT-үүдийг эхлэх цагаар эрэмбэлнэ.
+      x-permission: null
+      security: []
+      responses:
+        '200':
+          description: EVENT-үүд.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/PublicEvent' }, description: EVENT-үүд. }
+  /public/events/{eventId}:
+    parameters:
+      - $ref: '#/components/parameters/EventId'
+    get:
+      tags: [Захиалга]
+      operationId: getPublicEvent
+      summary: Нэг EVENT-ийн нийтийн мэдээлэл
+      description: Эхэлсэн эсвэл байхгүй EVENT `404 not_found`.
+      x-permission: null
+      security: []
+      responses:
+        '200':
+          description: EVENT.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/PublicEvent', description: EVENT. }
+        '404': { $ref: '#/components/responses/Problem' }
+  /public/events/{eventId}/orders:
+    parameters:
+      - $ref: '#/components/parameters/EventId'
+    post:
+      tags: [Захиалга]
+      operationId: createOrder
+      summary: Тасалбар захиалах (суудал 15 минут нөөцлөгдөнө)
+      description: >-
+        Утсыг Монголын 8 оронтой дугаар болгон хэвшүүлнэ (зай, зураас, `+976` хасна); нэг дугаар нэг худалдан
+        авагч (D-19). Хүссэн тоог бүхэлд нь нөөцөлнө, хэсэгчлэхгүй. Дүнг сервер тооцно: тоо × одоогийн үнэ.
+        Нөөц 15 минутад дуусна (D-20). Төлөвийн зөрчил `409`: `sales_not_open`, `sales_closed`, `sold_out`,
+        `buyer_limit_reached` (`errors[0].params.remaining` нь энэ дугаараар нэмж авч болох тоо).
+        Хуучирсан нөөц суудал, лимитэд тоологдохгүй.
+      x-permission: null
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/OrderInput' }
+      responses:
+        '201':
+          description: Захиалга нөөцлөгдсөн.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    description: Захиалга ба түүний хувийн token.
+                    type: object
+                    required: [token, order]
+                    properties:
+                      token: { type: string, description: 'Хувийн холбоосын token; зөвхөн энэ хариунд нэг удаа ирнэ.' }
+                      order: { $ref: '#/components/schemas/Order', description: Захиалга. }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+  /public/orders/{token}:
+    parameters:
+      - name: token
+        in: path
+        required: true
+        description: Захиалга үүсэхэд ирсэн хувийн token.
+        schema: { type: string, maxLength: 128 }
+    get:
+      tags: [Захиалга]
+      operationId: getOrderByToken
+      summary: Хувийн холбоосоор захиалгын төлөв
+      description: Утас, и-мэйлийг далдалж харуулна. Буруу token `404 not_found`.
+      x-permission: null
+      security: []
+      responses:
+        '200':
+          description: Захиалга.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/Order', description: Захиалга. }
+        '404': { $ref: '#/components/responses/Problem' }
 components:
   securitySchemes:
     bearer:
@@ -522,6 +635,64 @@ components:
             properties:
               data: { $ref: '#/components/schemas/Event', description: EVENT. }
   schemas:
+    PublicEvent:
+      type: object
+      required: [id, name, startsAt, location, price, buyerLimit, availableSeats, salesOpenAt, salesCloseAt, salesOpen]
+      properties:
+        id: { type: string, format: uuid, description: EVENT-ийн дугаар. }
+        name: { type: string, description: EVENT-ийн нэр. }
+        startsAt: { type: string, format: date-time, description: Эхлэх цаг. }
+        location: { type: string, description: Байршил. }
+        price: { type: integer, description: Нэг тасалбарын үнэ, бүхэл төгрөг. }
+        buyerLimit: { type: integer, description: Нэг утасны дугаарын авах дээд тоо. }
+        availableSeats: { type: integer, description: 'Сул суудал: багтаамж − төлсөн − хүчинтэй нөөц.' }
+        salesOpenAt: { type: string, format: date-time, description: Захиалга нээгдэх цаг (багтана). }
+        salesCloseAt: { type: string, format: date-time, description: Захиалга хаагдах цаг (багтахгүй). }
+        salesOpen: { type: boolean, description: Одоо захиалга авч байгаа эсэх. }
+    OrderInput:
+      type: object
+      required: [lastName, firstName, email, phone, quantity]
+      properties:
+        lastName: { type: string, minLength: 1, maxLength: 100, description: Овог. }
+        firstName: { type: string, minLength: 1, maxLength: 100, description: Нэр. }
+        email: { type: string, format: email, maxLength: 254, description: И-мэйл; жижиг үсгээр хадгална. }
+        phone: { type: string, maxLength: 32, description: 'Монголын 8 оронтой дугаар; зай, зураас, +976 зөвшөөрнө.' }
+        quantity: { type: integer, minimum: 1, description: Тасалбарын тоо, EVENT-ийн хүний дээд тооноос ихгүй. }
+    OrderStatus:
+      description: >-
+        `reserved` нөөцлөгдсөн, төлбөр хүлээж буй; `paid` төлөгдсөн; `expired` нөөц дуусч Verify.MN төлөгдөөгүйг
+        баталсан (3-р үе). `reserved` атлаа `expiresAt` өнгөрсөн бол суудал суллагдсан, төлбөр эхлүүлэхгүй.
+      type: string
+      enum: [reserved, paid, expired]
+    Order:
+      type: object
+      required: [id, event, buyer, quantity, unitPrice, amount, status, expiresAt, createdAt]
+      properties:
+        id: { type: string, format: uuid, description: Захиалгын дугаар. }
+        event:
+          description: EVENT.
+          type: object
+          required: [id, name, startsAt, location]
+          properties:
+            id: { type: string, format: uuid, description: EVENT-ийн дугаар. }
+            name: { type: string, description: EVENT-ийн нэр. }
+            startsAt: { type: string, format: date-time, description: Эхлэх цаг. }
+            location: { type: string, description: Байршил. }
+        buyer:
+          description: Худалдан авагч; утас, и-мэйл далдлагдсан.
+          type: object
+          required: [lastName, firstName, phone, email]
+          properties:
+            lastName: { type: string, description: Овог. }
+            firstName: { type: string, description: Нэр. }
+            phone: { type: string, description: 'Далдалсан утас, жишээ нь `99**12**`.' }
+            email: { type: string, description: 'Далдалсан и-мэйл, жишээ нь `b***@gmail.com`.' }
+        quantity: { type: integer, description: Тасалбарын тоо. }
+        unitPrice: { type: integer, description: Захиалга үүсэх мөчийн нэгж үнэ. }
+        amount: { type: integer, description: Нийт дүн = тоо × нэгж үнэ. }
+        status: { $ref: '#/components/schemas/OrderStatus', description: Төлөв. }
+        expiresAt: { type: string, format: date-time, description: Нөөц дуусах цаг. }
+        createdAt: { type: string, format: date-time, description: Үүсгэсэн цаг. }
     StaffRole:
       description: '`admin` бүх EVENT, тохиргоо, тайланд хандана; `checker` зөвхөн томилогдсон EVENT-ийн QR шалгана.'
       type: string
