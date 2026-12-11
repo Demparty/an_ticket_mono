@@ -1,6 +1,6 @@
 {
   "about": "Олон session үргэлжлэх ажлын дараалал. Session бүр passes=false эхний ажлыг авна; done_when биелж, pnpm verify ногоон болсны дараа л passes=true болгоно. Мөрийг нэгтгэх, дахин бичих, устгахгүй; үе бүтэн дуусахад roadmap-д ✅ тавиад жагсаалтыг хоослоно.",
-  "feature": "2-р үе: Захиалга — backend (EVENT-PLAN.md «Хэрэгжүүлэх дараалал»; D-19 утсаар таних, D-20 15 минутын нөөц)",
+  "feature": "2-3-р үе: Захиалга ба QPay төлбөр — backend (EVENT-PLAN.md «Хэрэгжүүлэх дараалал»; D-19…D-29)",
   "tasks": [
     {
       "id": "p2-openapi",
@@ -31,6 +31,42 @@
       "title": "15 минутын нөөц (D-20): хугацаа дууссан нөөц суудал, лимитэд тоологдохгүй; багтаамжийг борлуулсан + хүчинтэй нөөцөөс доош бууруулахгүй (p1-event-ээс)",
       "done_when": "e2e: хугацаа дууссан нөөцийн суудал ба лимит дахин захиалагдана (p2-order-т хийгдсэн, orders.e2e-spec); багтаамж бууруулахад 422; reserved→expired шилжилт 3-р үед Verify.MN-тэй хамт (§7)",
       "passes": true
+    },
+    {
+      "id": "p3-openapi",
+      "title": "OpenAPI гэрээ: POST /public/orders/{token}/payment (нэхэмжлэх үүсгэх эсвэл буцаах: QR текст, зураг, банкны холбоос, дуусах цаг), Verify.MN callback route, Order-т төлбөрийн төлөв",
+      "done_when": "openapi.yaml-д route, schema, алдааны код; spectral ногоон; frontend-д мэдэгдсэн",
+      "passes": false
+    },
+    {
+      "id": "p3-schema",
+      "title": "payment хүснэгт: захиалга, Verify.MN invoiceId (unique), дүн, төлөв (pending/paid/mismatch), төлсөн цаг; CHECK-ууд",
+      "done_when": "migration ба schema тохирно; e2e-д CHECK, unique-ийг шалгасан",
+      "passes": false
+    },
+    {
+      "id": "p3-invoice",
+      "title": "Verify.MN client (VERIFY_API_KEY, base URL env) ба нэхэмжлэх үүсгэх endpoint (D-27): Idempotency-Key = захиалгын id, байгаа нэхэмжлэхийг буцаана",
+      "done_when": "e2e (Verify.MN-ийг дуурайсан): давтан дуудлагад нэг нэхэмжлэх; хугацаа дууссан эсвэл paid захиалгад 409; Verify.MN алдаа 502, захиалга хэвээр",
+      "passes": false
+    },
+    {
+      "id": "p3-callback",
+      "title": "Callback (D-28): HMAC шалгах, GET invoice-оор тулгах, захиалгыг paid болгох; хоцорсон төлбөр (D-26); дүн зөрвөл mismatch",
+      "done_when": "e2e: буруу гарын үсэг 401; давтан ба зэрэг callback нэг бүртгэл; хоцорсон төлбөр суудал байхад paid, үгүй бол mismatch; буцах URL дангаараа paid болгохгүй",
+      "passes": false
+    },
+    {
+      "id": "p3-expiry",
+      "title": "Нөөц дуусгах job (D-28): хугацаа дууссан reserved-ийг Verify.MN-тэй тулгаж expired эсвэл paid болгох",
+      "done_when": "e2e: OPEN/EXPIRED/нэхэмжлэхгүй → expired; PAID → paid; Verify.MN алдаа → reserved хэвээр",
+      "passes": false
+    },
+    {
+      "id": "p3-reconcile",
+      "title": "Админы тулгалт (D-24): mismatch төлбөрийн жагсаалт, «гараар олгох» (суудал хүрэлцвэл paid), «буцаалт хийсэн» тэмдэглэх; хэн, хэзээ, шалтгаан",
+      "done_when": "e2e: зөвхөн admin; суудал хүрэлцэхгүй бол гараар олгоход 409; үйлдэл бүр түүхтэй",
+      "passes": false
     }
   ]
 }
