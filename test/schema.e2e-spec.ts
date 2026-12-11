@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { PrismaService } from '../src/platform/database/prisma.service.js';
 import { createTestApp, resetDatabase, type TestApp } from './app.js';
 
@@ -83,5 +84,69 @@ describe('database rules (D-16)', () => {
     await expect(
       prisma.event.delete({ where: { id: saved.id } }),
     ).rejects.toThrow();
+  });
+});
+
+describe('order rules (p2-schema)', () => {
+  let app: TestApp;
+  let prisma: PrismaService;
+  let eventId: string;
+
+  /** A valid order; each case overrides one field to break one rule. */
+  const order = () => ({
+    eventId,
+    lastName: 'Бат',
+    firstName: 'Дорж',
+    email: 'bat@example.mn',
+    phone: '99112233',
+    quantity: 2,
+    unitPrice: 100_000,
+    amount: 200_000,
+    expiresAt: new Date('2026-12-20T00:15:00Z'),
+    tokenHash: createHash('sha256').update(String(Math.random())).digest('hex'),
+    ipKey: createHash('sha256').update('127.0.0.1').digest('hex'),
+  });
+
+  beforeAll(async () => {
+    app = await createTestApp();
+    prisma = app.get(PrismaService);
+  });
+  beforeEach(async () => {
+    await resetDatabase(prisma);
+    eventId = (await prisma.event.create({ data: event })).id;
+  });
+  afterAll(() => app.close());
+
+  it('stores a valid order as reserved', async () => {
+    const saved = await prisma.order.create({ data: order() });
+    expect(saved.status).toBe('reserved');
+  });
+
+  it.each([
+    ['order_quantity_positive', { quantity: 0, amount: 0 }],
+    ['order_unit_price_positive', { unitPrice: 0, amount: 0 }],
+    ['order_amount_total', { amount: 199_999 }],
+    ['order_phone_normalized', { phone: '+97699112233' }],
+    ['order_phone_normalized', { phone: '9911223' }],
+    ['order_email_lower', { email: 'Bat@example.mn' }],
+    ['order_names_present', { firstName: ' ' }],
+    [
+      'order_amount_total',
+      { quantity: 100_000, unitPrice: 100_000, amount: 1 },
+    ],
+    ['order_hold_after_creation', { expiresAt: new Date('2000-01-01') }],
+    ['order_token_hash_hex', { tokenHash: 'raw-token' }],
+    ['order_ip_key_hex', { ipKey: '127.0.0.1' }],
+  ])('refuses an order that breaks %s', async (constraint, change) => {
+    await expect(
+      prisma.order.create({ data: { ...order(), ...change } }),
+    ).rejects.toThrow(constraint);
+  });
+
+  it('keeps an EVENT with orders from being deleted', async () => {
+    await prisma.order.create({ data: order() });
+    await expect(
+      prisma.event.delete({ where: { id: eventId } }),
+    ).rejects.toThrow(/Foreign key|order_event_id_fkey/);
   });
 });

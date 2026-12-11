@@ -110,7 +110,7 @@ export class EventsService {
     return eventView(event);
   }
 
-  /** Assignments go with the EVENT; limit history keeps it from being deleted (409 event_in_use). */
+  /** Assignments go with the EVENT; orders or limit history keep it from being deleted (409 event_in_use). */
   async delete(eventId: string) {
     try {
       await this.prisma.event.delete({ where: { id: eventId } });

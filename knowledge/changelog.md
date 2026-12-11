@@ -5,6 +5,13 @@
 
 ## 2026-12-11
 
+### Захиалгын хүснэгт (`p2-schema`)
+
+- `order`: EVENT, овог, нэр, и-мэйл, хэвшүүлсэн утас, тоо, нэгж үнэ, дүн, төлөв (`reserved`/`paid`/`expired`),
+  нөөц дуусах цаг, хувийн token-ий hash, IP-ийн hash. CHECK: тоо ≥ 1, дүн = тоо × үнэ, утас 8 орон, и-мэйл жижиг
+  үсгээр, нэр хоосон биш. Захиалгатай EVENT-ийг устгахгүй (`409 event_in_use`).
+- Deploy: migration `20261211030000_orders`.
+
 ### 2-р үеийн API гэрээ (`p2-openapi`)
 
 - `openapi.yaml`: нийтийн EVENT (`/public/events`), захиалга үүсгэх (`POST /public/events/{eventId}/orders`),

@@ -379,7 +379,7 @@ paths:
       tags: [EVENT]
       operationId: deleteEvent
       summary: EVENT устгах
-      description: Хүний дээд тооны түүхтэй EVENT-ийг устгахгүй (`409 event_in_use`); түүх хадгалагдана.
+      description: Захиалга эсвэл хүний дээд тооны түүхтэй EVENT-ийг устгахгүй (`409 event_in_use`); тэдгээр хадгалагдана.
       x-permission: [admin]
       responses:
         '204': { description: Устгасан. }

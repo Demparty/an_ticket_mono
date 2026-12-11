@@ -27,6 +27,7 @@ model Event {
   updatedAt    DateTime                @updatedAt @map("updated_at") @db.Timestamptz(6)
   assignments  EventAssignment[]
   limitChanges EventBuyerLimitChange[]
+  orders       Order[]
 
   @@map("event")
 }
@@ -122,4 +123,44 @@ model EventBuyerLimitChange {
   @@index([eventId, changedAt])
   @@index([changedById])
   @@map("event_buyer_limit_change")
+}
+
+enum OrderStatus {
+  reserved
+  paid
+  expired
+
+  @@map("order_status")
+}
+
+/// A buyer's order (§2, §7). A `reserved` order whose hold has not expired is a valid hold (D-20).
+model Order {
+  id        String      @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  /// Restrict: an EVENT with orders cannot be deleted.
+  eventId   String      @map("event_id") @db.Uuid
+  event     Event       @relation(fields: [eventId], references: [id], onDelete: Restrict)
+  lastName  String      @map("last_name")
+  firstName String      @map("first_name")
+  /// Lower-cased.
+  email     String
+  /// Normalized Mongolian 8-digit number; identifies the buyer for the limit (D-19).
+  phone     String
+  quantity  Int
+  /// The price when the order was created (§2.3); later price changes do not touch it.
+  unitPrice Int         @map("unit_price")
+  amount    Int
+  status    OrderStatus @default(reserved)
+  /// The hold ends here (D-20).
+  expiresAt DateTime    @map("expires_at") @db.Timestamptz(6)
+  /// SHA-256 of the private link token (D-23); the token itself is never stored.
+  tokenHash String      @unique @map("token_hash")
+  /// SHA-256 of the caller's IP, for the 5-orders-per-10-minutes rule (D-22).
+  ipKey     String      @map("ip_key")
+  createdAt DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime    @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@index([eventId, phone])
+  @@index([eventId, status, expiresAt])
+  @@index([ipKey, createdAt])
+  @@map("order")
 }
