@@ -363,6 +363,7 @@ paths:
         Илгээсэн талбарууд л өөрчлөгдөнө; дүрэм нь үүсгэхтэй ижил, шинэ ба хуучин утгыг хамтад нь шалгана.
         `buyerLimit` өөрчлөгдвөл хэн, хэзээ, хуучин ба шинэ утга түүхэнд нэг transaction-д бичигдэнэ (§8.8);
         шинэ лимит зөвхөн шинэ захиалгад үйлчилнэ. Үнийн өөрчлөлт үүссэн захиалгын дүнд нөлөөлөхгүй.
+        `capacity`-г зарагдсан ба хүчинтэй нөөцийн нийлбэрээс доош бууруулахгүй (§2.1; хугацаа дууссан нөөц тоологдохгүй).
       x-permission: [admin]
       requestBody:
         required: true
@@ -741,7 +742,7 @@ components:
         name: { type: string, minLength: 1, maxLength: 200, description: EVENT-ийн нэр. }
         startsAt: { type: string, format: date-time, description: Эхлэх цаг, офсеттэй. }
         location: { type: string, minLength: 1, maxLength: 300, description: Байршил. }
-        capacity: { type: integer, minimum: 1, description: Нийт суудал; хүний дээд тооноос багагүй. }
+        capacity: { type: integer, minimum: 1, description: 'Нийт суудал; хүний дээд тоо ба зарагдсан + хүчинтэй нөөцийн нийлбэрээс багагүй (`422` `out_of_range`, `params.min`).' }
         salesOpenAt: { type: string, format: date-time, description: Захиалга нээгдэх цаг, офсеттэй. }
         salesCloseAt: { type: string, format: date-time, description: 'Захиалга хаагдах цаг: нээгдэхээс хойш, EVENT эхлэхээс хойш биш.' }
         buyerLimit: { type: integer, minimum: 1, description: Нэг хүний авах дээд тоо; өөрчлөлт түүхэнд бичигдэнэ. }
