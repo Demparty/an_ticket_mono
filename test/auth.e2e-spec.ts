@@ -50,6 +50,10 @@ describe('sign-in (D-17)', () => {
     expect(who.body).toMatchObject({
       data: { email: 'admin@an.test', role: 'admin', disabled: false },
     });
+    expect(data.accessTokenExpiresAt).toMatch(/\+08:00$/);
+    expect(bodyOf<{ data: { createdAt: string } }>(who).data.createdAt).toMatch(
+      /\+08:00$/,
+    );
     expect(JSON.stringify(who.body)).not.toContain('argon2');
   });
 

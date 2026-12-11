@@ -4,6 +4,7 @@ import type { Prisma } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../platform/database/prisma.service.js';
 import type { Principal } from '../../platform/http/principal.js';
 import { Problem } from '../../platform/problems/problem.js';
+import { ulaanbaatarIso } from '../../platform/time/ulaanbaatar.js';
 import { AccessTokens } from '../access-token.js';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -14,9 +15,9 @@ const SESSION_MAX_MS = 30 * DAY_MS;
 
 export interface TokenPair {
   accessToken: string;
-  accessTokenExpiresAt: Date;
+  accessTokenExpiresAt: string;
   refreshToken: string;
-  refreshTokenExpiresAt: Date;
+  refreshTokenExpiresAt: string;
 }
 
 type Db = PrismaService | Prisma.TransactionClient;
@@ -139,9 +140,9 @@ export class SessionsService {
     const access = this.tokens.issue({ sub: staffId, sid: session.id });
     return {
       accessToken: access.token,
-      accessTokenExpiresAt: access.expiresAt,
+      accessTokenExpiresAt: ulaanbaatarIso(access.expiresAt),
       refreshToken,
-      refreshTokenExpiresAt,
+      refreshTokenExpiresAt: ulaanbaatarIso(refreshTokenExpiresAt),
     };
   }
 }

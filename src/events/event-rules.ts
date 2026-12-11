@@ -20,10 +20,12 @@ export function checkEventRules(event: EventSchedule, buyerLimitSent: boolean) {
   if (event.salesCloseAt <= event.salesOpenAt)
     throw Problem.field('salesCloseAt', 'must_be_after', {
       other: 'salesOpenAt',
+      label: 'Захиалга нээгдэх цаг',
     });
   if (event.salesCloseAt > event.startsAt)
     throw Problem.field('salesCloseAt', 'must_not_be_after', {
       other: 'startsAt',
+      label: 'EVENT эхлэх цаг',
     });
   if (event.buyerLimit > event.capacity)
     throw buyerLimitSent

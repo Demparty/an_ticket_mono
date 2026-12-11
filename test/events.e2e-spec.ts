@@ -135,7 +135,13 @@ describe('EVENT settings', () => {
       .patch(`/v1/events/${event.id}`)
       .send({ startsAt: '2026-12-31T17:00:00+08:00' });
     expect(early.body).toMatchObject({
-      errors: [{ field: 'salesCloseAt', code: 'must_not_be_after' }],
+      errors: [
+        {
+          field: 'salesCloseAt',
+          code: 'must_not_be_after',
+          message: 'EVENT эхлэх цаг өнгөрсний дараа байж болохгүй',
+        },
+      ],
     });
     const ok = await as(admin.token)
       .patch(`/v1/events/${event.id}`)
