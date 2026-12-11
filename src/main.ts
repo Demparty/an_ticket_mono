@@ -12,6 +12,8 @@ try {
 
 // Imported after the env is loaded: PrismaService reads DATABASE_URL when constructed.
 const { AppModule } = await import('./app.module.js');
+const { HoldExpiry } =
+  await import('./payments/services/hold-expiry.service.js');
 
 const port = listenPort();
 // Partial<>: the options type names a Nest class, which a plain literal would claim to be.
@@ -24,3 +26,4 @@ configureApp(app);
 if (apiDocsEnabled()) setupApiDocs(app);
 app.enableShutdownHooks();
 await app.listen(port);
+app.get(HoldExpiry).start();

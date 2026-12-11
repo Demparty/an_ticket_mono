@@ -39,7 +39,10 @@ describe('platform', () => {
     const replaced = await request(server)
       .get('/v1/health')
       .set('X-Request-Id', 'bad id with spaces');
-    expect(replaced.header['x-request-id']).not.toContain('bad');
+    // A fresh UUID; its hex digits can spell "bad", so the shape is checked, not the text.
+    expect(replaced.header['x-request-id']).toMatch(
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/,
+    );
   });
 
   it('answers an unknown route with a Mongolian problem body', async () => {

@@ -11,6 +11,7 @@ import type {
   InvoiceRequest,
   InvoiceStatus,
 } from '../src/payments/verify-mn.js';
+import { HoldExpiry } from '../src/payments/services/hold-expiry.service.js';
 import { VerifyMn } from '../src/payments/verify-mn.js';
 import { bodyOf, createTestApp, resetDatabase, type TestApp } from './app.js';
 
@@ -368,5 +369,98 @@ describe('GET /payments/verify-mn/callback (p3-callback)', () => {
       order: 'reserved',
       payment: 'pending',
     });
+  });
+});
+
+describe('hold expiry job (p3-expiry)', () => {
+  const settle = () => app.get(HoldExpiry).settleLapsedHolds();
+  const orderStatus = async (id: string) =>
+    (await prisma.order.findUniqueOrThrow({ where: { id } })).status;
+
+  it('expires lapsed holds without an invoice or with an OPEN or EXPIRED one, and leaves running holds', async () => {
+    const running = await reservedOrder();
+    const noInvoice = await reservedOrder();
+    const open = await invoicedOrder();
+    const expired = await invoicedOrder();
+    verifyMn.states.set(`inv-${open.id}`, {
+      status: 'OPEN',
+      amount: 150_000,
+      paidAt: null,
+    });
+    verifyMn.states.set(`inv-${expired.id}`, {
+      status: 'EXPIRED',
+      amount: 150_000,
+      paidAt: null,
+    });
+    for (const id of [noInvoice.order.id, open.id, expired.id]) await lapse(id);
+    await settle();
+    expect(await orderStatus(running.order.id)).toBe('reserved');
+    for (const id of [noInvoice.order.id, open.id, expired.id])
+      expect(await orderStatus(id)).toBe('expired');
+    expect(await statusOf(open.id)).toEqual({
+      order: 'expired',
+      payment: 'pending',
+    });
+  });
+
+  it('records a PAID invoice and sells the order', async () => {
+    const { id } = await invoicedOrder();
+    await lapse(id);
+    await settle();
+    expect(await statusOf(id)).toEqual({ order: 'paid', payment: 'paid' });
+  });
+
+  it('expires the order when the PAID amount differs, keeping the payment for reconciliation', async () => {
+    const { id } = await invoicedOrder(undefined, undefined, 100_000);
+    await lapse(id);
+    await settle();
+    expect(await statusOf(id)).toEqual({
+      order: 'expired',
+      payment: 'mismatch',
+    });
+  });
+
+  it('expires the order when the PAID invoice no longer fits, keeping the payment for reconciliation', async () => {
+    const eventId = await openEvent(3);
+    const late = await invoicedOrder(eventId);
+    await lapse(late.id);
+    await reservedOrder(eventId, '88112233');
+    await settle();
+    expect(await statusOf(late.id)).toEqual({
+      order: 'expired',
+      payment: 'mismatch',
+    });
+  });
+
+  it('settles the rest when one order keeps failing', async () => {
+    const stuck = await invoicedOrder();
+    const fine = await reservedOrder();
+    await lapse(stuck.id);
+    await lapse(fine.order.id);
+    await prisma.payment.update({
+      where: { orderId: stuck.id },
+      data: { invoiceId: 'inv-broken' },
+    });
+    const real = verifyMn.getInvoice.bind(verifyMn);
+    verifyMn.getInvoice = (id: string) =>
+      id === 'inv-broken' ? Promise.reject(new Error('boom')) : real(id);
+    try {
+      await app.get(HoldExpiry).settleLapsedHolds();
+    } finally {
+      verifyMn.getInvoice = real;
+    }
+    expect(await orderStatus(stuck.id)).toBe('reserved');
+    expect(await orderStatus(fine.order.id)).toBe('expired');
+  });
+
+  it('keeps the order reserved while Verify.MN fails, and settles it on the next run', async () => {
+    const { id } = await invoicedOrder();
+    await lapse(id);
+    verifyMn.failing = true;
+    await settle();
+    expect(await orderStatus(id)).toBe('reserved');
+    verifyMn.failing = false;
+    await settle();
+    expect(await orderStatus(id)).toBe('paid');
   });
 });

@@ -30,6 +30,9 @@
   өөр нэхэмжлэх төлөгдсөн нь одоохондоо зөвхөн `warn` log («needs reconciliation»). `p3-reconcile` гартал энэ мөрөнд
   alert тавина. Мөн: хүчинтэй гарын үсэгтэй callback 5 минут дотор давтагдвал pending үед Verify.MN-ийг дахин асууна
   (хязгааргүй); production-ийн `VERIFY_WEBHOOK_SECRET`-д доод урт байхгүй (LOW).
+- **[2026-12-11] Нэхэмжлэх асуух 3 секундын дүрэм (LOW, security review, p3-expiry).** Callback ба expiry job нэг
+  нэхэмжлэхийг 3 секунд дотор хоёуланг нь асууж болно; Verify.MN татгалзвал 502 → дараагийн минутад дахин. Олон instance
+  нэг нэхэмжлэхийг давхар асууна. Давтамж нэмэгдвэл invoice тутамд сүүлд асуусан цагийг хадгална.
 - **[2026-12-11] Callback ба reverse proxy (deploy).** Гарын үсэг `req.originalUrl` (хүлээн авсан зам, encode хэвээр
   query) дээр шалгагдана. Proxy замын угтварыг хасах эсвэл query-г дахин encode хийвэл бүх callback `401` болно.
 

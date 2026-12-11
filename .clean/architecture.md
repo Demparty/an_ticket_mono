@@ -40,7 +40,7 @@
 | `auth` | ажилтны нэвтрэлт, JWT, session, ажилтны бүртгэл, глобал guard (EVENT-ийн томилгоо `events`-д) | platform | ✅ 1-р үе |
 | `events` | EVENT тохиргоо: огноо, багтаамж, захиалгын цонх, үнэ, хүний дээд тоо, түүх, шалгагчийн томилгоо (`staff` хүснэгтээс нэр, үүргийг уншина), суудлын тоолол `seats.ts` (`order` хүснэгтийг уншина; багтаамжийн доод хязгаар, сул суудал) | platform, auth; `order` хүснэгтийг зөвхөн уншина (`seats.ts`) | ✅ 1-р үе |
 | `orders` | нийтийн EVENT ба сул суудал, захиалагч таних (утас), нөөц, хүний лимит, IP хязгаар, захиалгын хувийн холбоос (EVENT-ийн мөрийг `events`-ийн `lockEvent`-ээр түгжинэ) | platform, events | ✅ 2-р үе |
-| `payments` | Verify.MN QPay нэхэмжлэх (`verify-mn.ts` client: `VERIFY_API_KEY`, `VERIFY_API_URL`; callback хаяг `PUBLIC_API_URL`, гарын үсэг `VERIFY_WEBHOOK_SECRET`), баталгаа тулгах (захиалгыг `orders.markPaid`-аар зарна), idempotency, зөрсөн төлбөр | platform, orders | 🟡 3-р үе |
+| `payments` | Verify.MN QPay нэхэмжлэх (`verify-mn.ts` client: `VERIFY_API_KEY`, `VERIFY_API_URL`; callback хаяг `PUBLIC_API_URL`, гарын үсэг `VERIFY_WEBHOOK_SECRET`), баталгаа тулгах (захиалгыг `orders.markPaid`-аар зарна), нөөц дуусгах job `HoldExpiry` (`orders.lapsedHolds`, `orders.expire`), idempotency, зөрсөн төлбөр | platform, orders | 🟡 3-р үе |
 | `tickets` | тасалбар олгох, QR token, нэг тасалбарын холбоос, оролцогчийн нэр | platform, orders | ⬜ 4-р үе |
 | `delivery` | и-мэйл ажлын төлөв, Verify.MN Email adapter, давталт | platform, tickets | ⬜ 4-р үе |
 | `checkin` | QR шалгалт, нэг удаагийн нэвтрэлт, шалгагчийн scope | platform, auth, tickets | ⬜ 5-р үе |

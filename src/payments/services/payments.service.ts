@@ -100,11 +100,31 @@ export class PaymentsService {
     }
     if (payment.status !== 'pending') return;
     const remote = await this.verifyMn.getInvoice(invoiceId);
-    // Signed PAID but still OPEN there: their lag; 502 makes Verify.MN retry, the expiry job is the backstop.
+    // Signed PAID but still OPEN there: their lag; 502 makes Verify.MN retry (the job may expire the order
+    // meanwhile; the retry still sells it if it fits, D-26).
     if (remote.status === 'OPEN')
       throw new Problem(502, 'upstream_unavailable');
     if (remote.status !== 'PAID' || !remote.paidAt) return;
     await this.recordPaid(payment.id, remote.amount, remote.paidAt);
+  }
+
+  /**
+   * A lapsed hold, settled with Verify.MN (D-28): a pending invoice is asked once; PAID is recorded (and may
+   * still sell the order, D-26); anything else, or no invoice, expires the order. A Verify.MN failure throws
+   * and leaves the order reserved for the next run.
+   */
+  async settleLapsedHold(orderId: string, now: Date) {
+    const payment = await this.prisma.payment.findUnique({
+      where: { orderId },
+      select: { id: true, invoiceId: true, status: true },
+    });
+    if (payment?.status === 'pending') {
+      const remote = await this.verifyMn.getInvoice(payment.invoiceId);
+      if (remote.status === 'PAID' && remote.paidAt)
+        await this.recordPaid(payment.id, remote.amount, remote.paidAt);
+    }
+    // No-op when recordPaid sold it.
+    await this.orders.expire(orderId, now);
   }
 
   /**
