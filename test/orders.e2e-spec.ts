@@ -177,8 +177,8 @@ describe('holding seats (§2, D-19, D-20)', () => {
     );
     await prisma.order.updateMany({
       data: {
-        expiresAt: new Date(Date.now() - 1),
-        createdAt: new Date(Date.now() - 2),
+        expiresAt: new Date(Date.now() - 1000),
+        createdAt: new Date(Date.now() - 2000),
       },
     });
     await order(event.id, { ...buyer, quantity: 5 }).expect(201);
@@ -200,8 +200,8 @@ describe('holding seats (§2, D-19, D-20)', () => {
     await prisma.order.updateMany({
       where: { phone: '95112233' },
       data: {
-        expiresAt: new Date(Date.now() - 1),
-        createdAt: new Date(Date.now() - 2),
+        expiresAt: new Date(Date.now() - 1000),
+        createdAt: new Date(Date.now() - 2000),
       },
     });
     await createStaff(prisma, 'admin');

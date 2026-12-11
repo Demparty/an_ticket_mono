@@ -4,6 +4,7 @@ import { validateEnv } from './app.env.js';
 import { AuthModule } from './auth/auth.module.js';
 import { EventsModule } from './events/events.module.js';
 import { OrdersModule } from './orders/orders.module.js';
+import { PaymentsModule } from './payments/payments.module.js';
 import { HealthController } from './health/controllers/health.controller.js';
 import { PlatformModule } from './platform/platform.module.js';
 
@@ -19,6 +20,7 @@ import { PlatformModule } from './platform/platform.module.js';
     AuthModule,
     EventsModule,
     OrdersModule,
+    PaymentsModule,
   ],
   controllers: [HealthController],
 })

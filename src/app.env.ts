@@ -1,6 +1,7 @@
 import { corsOrigins, listenPort, trustedProxies } from './app.setup.js';
 import { AccessTokens } from './auth/access-token.js';
 import { apiDocsEnabled } from './docs/api-docs.js';
+import { VerifyMn } from './payments/verify-mn.js';
 
 /**
  * Every environment rule, checked once before any module is built, so a bad deploy names all its
@@ -16,6 +17,7 @@ const ENV_RULES: ((env: NodeJS.ProcessEnv) => unknown)[] = [
   trustedProxies,
   apiDocsEnabled,
   (env) => AccessTokens.fromEnv(env),
+  (env) => VerifyMn.fromEnv(env),
 ];
 
 /** ConfigModule's validate hook: returns the environment unchanged, or throws every broken rule at once. */

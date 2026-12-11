@@ -48,7 +48,7 @@
       "id": "p3-invoice",
       "title": "Verify.MN client (VERIFY_API_KEY, base URL env) ба нэхэмжлэх үүсгэх endpoint (D-27): Idempotency-Key = захиалгын id, байгаа нэхэмжлэхийг буцаана",
       "done_when": "e2e (Verify.MN-ийг дуурайсан): давтан дуудлагад нэг нэхэмжлэх; хугацаа дууссан эсвэл paid захиалгад 409; Verify.MN алдаа 502, захиалга хэвээр",
-      "passes": false
+      "passes": true
     },
     {
       "id": "p3-callback",

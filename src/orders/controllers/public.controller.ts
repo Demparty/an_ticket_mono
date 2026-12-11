@@ -10,13 +10,11 @@ import {
 } from '@nestjs/common';
 import type { Request } from 'express';
 import { Public } from '../../platform/http/principal.js';
-import { Problem } from '../../platform/problems/problem.js';
 import { parseOrderInput } from '../dto/order.dto.js';
 import { OrdersService } from '../services/orders.service.js';
 import { PublicEventsService } from '../services/public-events.service.js';
 
 const uuid = new ParseUUIDPipe({ errorHttpStatusCode: HttpStatus.NOT_FOUND });
-const MAX_TOKEN_LENGTH = 128;
 
 /** Buyers' routes: no sign-in (x-permission: null). */
 @Public()
@@ -51,7 +49,6 @@ export class PublicController {
 
   @Get('orders/:token')
   async getOrder(@Param('token') token: string) {
-    if (token.length > MAX_TOKEN_LENGTH) throw new Problem(404, 'not_found');
     return { data: await this.orders.getByToken(token) };
   }
 }
