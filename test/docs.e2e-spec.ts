@@ -33,6 +33,9 @@ describe('setupApiDocs', () => {
       // Groups are named in Mongolian; their Latin module key names the download.
       expect(spec['x-tagGroups'].map((g) => [g['x-module'], g.name])).toEqual([
         ['system', 'Систем'],
+        ['auth', 'Нэвтрэлт'],
+        ['staff', 'Ажилтан'],
+        ['events', 'EVENT'],
       ]);
       // One group's contract as a file to download.
       const system = await request(app.getHttpServer()).get(
