@@ -150,3 +150,90 @@ describe('order rules (p2-schema)', () => {
     ).rejects.toThrow(/Foreign key|order_event_id_fkey/);
   });
 });
+
+describe('payment rules (p3-schema)', () => {
+  let app: TestApp;
+  let prisma: PrismaService;
+  let orderId: string;
+
+  /** A valid open invoice; each case overrides fields to break one rule. */
+  const payment = () => ({
+    orderId,
+    invoiceId: `inv-${String(Math.random())}`,
+    amount: 200_000,
+    qrText: 'qr',
+    qrImage: 'png',
+    urls: [],
+    invoiceExpiresAt: new Date('2026-12-21T00:00:00Z'),
+  });
+  const paid = { paidAmount: 200_000, paidAt: new Date() };
+
+  beforeAll(async () => {
+    app = await createTestApp();
+    prisma = app.get(PrismaService);
+  });
+  beforeEach(async () => {
+    await resetDatabase(prisma);
+    const { id: eventId } = await prisma.event.create({ data: event });
+    orderId = (
+      await prisma.order.create({
+        data: {
+          eventId,
+          lastName: 'Бат',
+          firstName: 'Дорж',
+          email: 'bat@example.mn',
+          phone: '99112233',
+          quantity: 2,
+          unitPrice: 100_000,
+          amount: 200_000,
+          expiresAt: new Date('2026-12-20T00:15:00Z'),
+          tokenHash: createHash('sha256').update('t').digest('hex'),
+          ipKey: createHash('sha256').update('127.0.0.1').digest('hex'),
+        },
+      })
+    ).id;
+  });
+  afterAll(() => app.close());
+
+  it('stores an open invoice and a confirmed one', async () => {
+    const open = await prisma.payment.create({ data: payment() });
+    expect(open.status).toBe('pending');
+    await prisma.payment.update({
+      where: { id: open.id },
+      data: { status: 'paid', ...paid },
+    });
+  });
+
+  it.each([
+    ['payment_amount_positive', { amount: 0 }],
+    ['payment_invoice_id_present', { invoiceId: ' ' }],
+    ['payment_urls_array', { urls: {} }],
+    ['payment_confirmed_fields', { paidAt: new Date() }],
+    ['payment_confirmed_fields', { status: 'paid' as const }],
+    [
+      'payment_paid_amount_matches',
+      { status: 'paid' as const, paidAmount: 1, paidAt: new Date() },
+    ],
+  ])('refuses a payment that breaks %s', async (constraint, change) => {
+    await expect(
+      prisma.payment.create({ data: { ...payment(), ...change } }),
+    ).rejects.toThrow(constraint);
+  });
+
+  it('allows a mismatch with another amount, one invoice per order, and keeps the order', async () => {
+    await prisma.payment.create({
+      data: {
+        ...payment(),
+        status: 'mismatch',
+        paidAmount: 1,
+        paidAt: new Date(),
+      },
+    });
+    await expect(prisma.payment.create({ data: payment() })).rejects.toThrow(
+      /Unique constraint|order_id/,
+    );
+    await expect(
+      prisma.order.delete({ where: { id: orderId } }),
+    ).rejects.toThrow(/Foreign key|payment_order_id_fkey/);
+  });
+});

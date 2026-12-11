@@ -42,7 +42,7 @@
       "id": "p3-schema",
       "title": "payment хүснэгт: захиалга, Verify.MN invoiceId (unique), дүн, төлөв (pending/paid/mismatch), төлсөн цаг; CHECK-ууд",
       "done_when": "migration ба schema тохирно; e2e-д CHECK, unique-ийг шалгасан",
-      "passes": false
+      "passes": true
     },
     {
       "id": "p3-invoice",
