@@ -1,4 +1,4 @@
-import { corsOrigins, listenPort } from './app.setup.js';
+import { corsOrigins, listenPort, trustedProxies } from './app.setup.js';
 import { AccessTokens } from './auth/access-token.js';
 import { apiDocsEnabled } from './docs/api-docs.js';
 
@@ -13,6 +13,7 @@ const ENV_RULES: ((env: NodeJS.ProcessEnv) => unknown)[] = [
   },
   listenPort,
   corsOrigins,
+  trustedProxies,
   apiDocsEnabled,
   (env) => AccessTokens.fromEnv(env),
 ];

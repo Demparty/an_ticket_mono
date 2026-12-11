@@ -149,7 +149,8 @@ export class EventsService {
   }
 }
 
-async function lockEvent(tx: Prisma.TransactionClient, eventId: string) {
+/** Locks the EVENT row for the transaction, so writes that count against it run one at a time. */
+export async function lockEvent(tx: Prisma.TransactionClient, eventId: string) {
   await tx.$queryRaw`SELECT id FROM "event" WHERE id = ${eventId}::uuid FOR UPDATE`;
   const event = await tx.event.findUnique({ where: { id: eventId } });
   if (!event) throw new Problem(404, 'not_found');

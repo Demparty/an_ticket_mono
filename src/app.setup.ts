@@ -52,6 +52,19 @@ export function corsOrigins(env = process.env): string[] {
   });
 }
 
+/**
+ * TRUST_PROXY: how many reverse proxies stand in front of the app (D-22). Unset or 0 → the socket address is the
+ * client; X-Forwarded-For is read only when set, so a client cannot fake its IP to dodge the order limit.
+ */
+export function trustedProxies(env = process.env): number {
+  const raw = env.TRUST_PROXY || '0';
+  if (!/^\d{1,2}$/.test(raw))
+    throw new Error(
+      `TRUST_PROXY must be a number of proxies (0-99), got "${raw}"`,
+    );
+  return Number(raw);
+}
+
 function securityHeaders(_req: Request, res: Response, next: NextFunction) {
   // Browsers ignore it over plain HTTP, so it is safe outside production too.
   res.setHeader(
@@ -69,6 +82,7 @@ function securityHeaders(_req: Request, res: Response, next: NextFunction) {
 /** Everything the HTTP app needs, shared by main.ts and the e2e harness. */
 export function configureApp(app: NestExpressApplication): void {
   app.disable('x-powered-by');
+  app.set('trust proxy', trustedProxies());
   app.use(requestId);
   app.use(securityHeaders);
   app.enableCors({

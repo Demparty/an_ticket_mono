@@ -1,0 +1,126 @@
+import { Injectable } from '@nestjs/common';
+import { randomBytes } from 'node:crypto';
+import type { Event, Order, Prisma } from '../../generated/prisma/client.js';
+import { sha256 } from '../../platform/crypto/sha256.js';
+import { PrismaService } from '../../platform/database/prisma.service.js';
+import { Problem } from '../../platform/problems/problem.js';
+import { ulaanbaatarIso } from '../../platform/time/ulaanbaatar.js';
+import type { OrderInput } from '../dto/order.dto.js';
+import { lockEvent } from '../../events/services/events.service.js';
+import { checkHold, HOLD_MS, maskEmail, maskPhone } from '../order-rules.js';
+import { seatHolding } from './public-events.service.js';
+
+const IP_WINDOW_MS = 10 * 60 * 1000;
+const IP_MAX_ORDERS = 5;
+// Columns are PostgreSQL integer.
+const MAX_AMOUNT = 2_147_483_647;
+
+/** An order as its private link shows it (D-23): contact details masked. */
+function orderView(order: Order & { event: Event }) {
+  return {
+    id: order.id,
+    event: {
+      id: order.event.id,
+      name: order.event.name,
+      startsAt: ulaanbaatarIso(order.event.startsAt),
+      location: order.event.location,
+    },
+    buyer: {
+      lastName: order.lastName,
+      firstName: order.firstName,
+      phone: maskPhone(order.phone),
+      email: maskEmail(order.email),
+    },
+    quantity: order.quantity,
+    unitPrice: order.unitPrice,
+    amount: order.amount,
+    status: order.status,
+    expiresAt: ulaanbaatarIso(order.expiresAt),
+    createdAt: ulaanbaatarIso(order.createdAt),
+  };
+}
+
+/** Buyers holding seats (§2) and reading their order through its private link. */
+@Injectable()
+export class OrdersService {
+  constructor(private readonly prisma: PrismaService) {}
+
+  /**
+   * Holds the whole quantity for 15 minutes or nothing. The EVENT row is locked so concurrent orders count each
+   * other's seats and limit. ponytail: one lock per EVENT serialises its orders; fine for one venue's sale.
+   */
+  async create(eventId: string, input: OrderInput, ip: string) {
+    const ipKey = sha256(ip);
+    const token = randomBytes(32).toString('base64url');
+    const order = await this.prisma.$transaction(async (tx) => {
+      await checkIpLimit(tx, ipKey);
+      const event = await lockEvent(tx, eventId);
+      const now = new Date();
+      const taken = (where: object) =>
+        tx.order
+          .aggregate({
+            where: { eventId, ...seatHolding(now), ...where },
+            _sum: { quantity: true },
+          })
+          .then((r) => r._sum.quantity ?? 0);
+      checkHold({
+        now,
+        salesOpenAt: event.salesOpenAt,
+        salesCloseAt: event.salesCloseAt,
+        capacity: event.capacity,
+        buyerLimit: event.buyerLimit,
+        seatsTaken: await taken({}),
+        buyerTaken: await taken({ phone: input.phone }),
+        quantity: input.quantity,
+      });
+      const amount = input.quantity * event.price;
+      if (amount > MAX_AMOUNT)
+        throw Problem.field('quantity', 'out_of_range', {
+          min: 1,
+          max: Math.floor(MAX_AMOUNT / event.price),
+        });
+      return tx.order.create({
+        data: {
+          ...input,
+          eventId,
+          unitPrice: event.price,
+          amount,
+          expiresAt: new Date(now.getTime() + HOLD_MS),
+          tokenHash: sha256(token),
+          ipKey,
+        },
+        include: { event: true },
+      });
+    });
+    return { token, order: orderView(order) };
+  }
+
+  /** 404 for any token that names no order; the token is never logged or stored. */
+  async getByToken(token: string) {
+    const order = await this.prisma.order.findUnique({
+      where: { tokenHash: sha256(token) },
+      include: { event: true },
+    });
+    if (!order) throw new Problem(404, 'not_found');
+    return orderView(order);
+  }
+}
+
+/**
+ * D-22: 5 orders per IP in 10 minutes. The advisory lock on the IP key makes a parallel burst from one address
+ * count each other's orders.
+ */
+async function checkIpLimit(tx: Prisma.TransactionClient, ipKey: string) {
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${ipKey}))`;
+  const now = Date.now();
+  const recent = await tx.order.findMany({
+    where: { ipKey, createdAt: { gt: new Date(now - IP_WINDOW_MS) } },
+    orderBy: { createdAt: 'asc' },
+    select: { createdAt: true },
+  });
+  if (recent.length < IP_MAX_ORDERS) return;
+  const oldest = recent[recent.length - IP_MAX_ORDERS].createdAt.getTime();
+  throw Problem.rateLimited(
+    Math.max(1, Math.ceil((oldest + IP_WINDOW_MS - now) / 1000)),
+  );
+}

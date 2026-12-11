@@ -7,7 +7,7 @@
 
 | Зам | Эзэмшил |
 |---|---|
-| `src/main.ts`, `src/app.setup.ts`, `src/app.env.ts`, `src/app.module.ts` | Асаах: env шалгалт, middleware, CORS, `/v1` prefix, алдааны filter. `configureApp` main ба e2e хоёуланд нэг |
+| `src/main.ts`, `src/app.setup.ts`, `src/app.env.ts`, `src/app.module.ts` | Асаах: env шалгалт, middleware, CORS, `TRUST_PROXY`, `/v1` prefix, алдааны filter. `configureApp` main ба e2e хоёуланд нэг |
 | `src/<module>/` | NestJS feature module: `controllers/`, `services/`, `dto/`; дүрэм ба `*.module.ts` модулийн root-д |
 | `src/platform/` | Бизнес модуль нэрлэхгүй framework glue (доор) |
 | `src/docs/` | `/api/docs` Swagger сайт (D-14): `openapi.yaml` ба `docs/README.md`-ийн guide-ийг харуулна; `main.ts` холбоно, `app.env.ts` `API_DOCS`-ийг шалгана; бизнес модуль нэрлэхгүй |
@@ -27,6 +27,7 @@
 | `http/` | `request-id.ts` (`X-Request-Id`); `principal.ts` (`@Public`, `@Roles`, `@CurrentPrincipal`, үүргийн жагсаалт; guard нь `auth`-д) |
 | `input/` | `body.ts` (`fieldOf`, текст, boolean, enum, бүхэл тоо, офсеттэй цаг); модулийн `dto/` эдгээрээр parse хийнэ |
 | `time/` | `ulaanbaatar.ts` (цагийг `+08:00`-аар буцаах) |
+| `crypto/` | `sha256.ts` (token, и-мэйл, IP-г hash-аар хадгалах) |
 | `problems/` | `Problem`, `ProblemFilter`, Монгол каталог `messages.mn.json` |
 
 ## Модулиуд (импортын чиглэл дээрээс доош)
@@ -38,7 +39,7 @@
 | `docs` | `/api/docs` сайт, бүлгээр татах гэрээ, guide | platform (`main.ts`, `app.env.ts` л дууддаг) | ✅ |
 | `auth` | ажилтны нэвтрэлт, JWT, session, ажилтны бүртгэл, глобал guard (EVENT-ийн томилгоо `events`-д) | platform | ✅ 1-р үе |
 | `events` | EVENT тохиргоо: огноо, багтаамж, захиалгын цонх, үнэ, хүний дээд тоо, түүх, шалгагчийн томилгоо (`staff` хүснэгтээс нэр, үүргийг уншина) | platform, auth | ✅ 1-р үе |
-| `orders` | захиалагч таних, захиалга, нөөц, хүний лимит, захиалагчийн холбоос | platform, events | ⬜ 2-р үе |
+| `orders` | нийтийн EVENT ба сул суудал, захиалагч таних (утас), нөөц, хүний лимит, IP хязгаар, захиалгын хувийн холбоос (EVENT-ийн мөрийг `events`-ийн `lockEvent`-ээр түгжинэ) | platform, events | 🟡 2-р үе |
 | `payments` | Verify.MN QPay нэхэмжлэх, баталгаа тулгах, idempotency, зөрсөн төлбөр | platform, orders | ⬜ 3-р үе |
 | `tickets` | тасалбар олгох, QR token, нэг тасалбарын холбоос, оролцогчийн нэр | platform, orders | ⬜ 4-р үе |
 | `delivery` | и-мэйл ажлын төлөв, Verify.MN Email adapter, давталт | platform, tickets | ⬜ 4-р үе |

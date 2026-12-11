@@ -29,3 +29,5 @@ process.env.CORS_ORIGINS = TEST_ORIGIN;
 process.env.JWT_PRIVATE_KEY ||= generateKeyPairSync('ed25519')
   .privateKey.export({ type: 'pkcs8', format: 'der' })
   .toString('base64');
+// Suites set X-Forwarded-For to act as different buyers' IPs (D-22).
+process.env.TRUST_PROXY = '1';

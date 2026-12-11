@@ -3,6 +3,7 @@ import { ConfigModule } from '@nestjs/config';
 import { validateEnv } from './app.env.js';
 import { AuthModule } from './auth/auth.module.js';
 import { EventsModule } from './events/events.module.js';
+import { OrdersModule } from './orders/orders.module.js';
 import { HealthController } from './health/controllers/health.controller.js';
 import { PlatformModule } from './platform/platform.module.js';
 
@@ -17,6 +18,7 @@ import { PlatformModule } from './platform/platform.module.js';
     PlatformModule,
     AuthModule,
     EventsModule,
+    OrdersModule,
   ],
   controllers: [HealthController],
 })
