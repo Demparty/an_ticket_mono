@@ -5,6 +5,13 @@
 
 ## 2026-12-11
 
+### Төлбөрийн хүснэгт (`p3-schema`)
+
+- `payment`: захиалга бүрт нэг Verify.MN нэхэмжлэх (`invoice_id` unique), дүн, төлөв (`pending`/`paid`/`mismatch`),
+  QR, банкны холбоос, нэхэмжлэх дуусах цаг, баталгаажсан дүн ба цаг. CHECK: `paid` бол дүн таарна, баталгаажаагүй бол
+  төлсөн дүн, цаг хоосон. Төлбөртэй захиалгыг устгахгүй.
+- Deploy: migration `20261211040000_payments`.
+
 ### 3-р үеийн API гэрээ (`p3-openapi`)
 
 - `openapi.yaml`: `POST /public/orders/{token}/payment` (Verify.MN QPay нэхэмжлэх: QR, банкны холбоос; давтан
