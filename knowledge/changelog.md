@@ -5,6 +5,15 @@
 
 ## 2026-12-11
 
+### Ажилтны нэвтрэлт (`p1-auth`)
+
+- `src/auth/`: argon2id нууц үг, 15 минутын EdDSA access token, нэг удаагийн refresh token (SHA-256-аар хадгална,
+  дахин ирвэл session бүхэлдээ хаагдана), 7 хоногийн идэвхгүй ба 30 хоногийн дээд хугацаатай session.
+- Бүх route нэвтрэлт шаардана (`@Public()` нь health, version, login, refresh); `@Roles('admin')` нь `/staff`.
+- И-мэйл тус бүрт 15 минутад 5 алдаа бол `429` (`Retry-After`); и-мэйлийг hash-аар л хадгална.
+- Эхний админ: `pnpm build && pnpm seed` (`SEED_ADMIN_EMAIL`, `SEED_ADMIN_PASSWORD`). `JWT_PRIVATE_KEY` заавал.
+- Deploy: migration `20261211010000_staff_sessions` (`staff.disabled_at`, `staff_session`, `refresh_token`, `login_failure`).
+
 ### 1-р үеийн API гэрээ (`p1-openapi`)
 
 - `openapi/openapi.yaml`: нэвтрэлт (`/auth/*`, `/me`), ажилтан (`/staff`), EVENT (`/events`, хүний дээд тооны

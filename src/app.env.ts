@@ -1,4 +1,5 @@
 import { corsOrigins, listenPort } from './app.setup.js';
+import { AccessTokens } from './auth/access-token.js';
 import { apiDocsEnabled } from './docs/api-docs.js';
 
 /**
@@ -13,6 +14,7 @@ const ENV_RULES: ((env: NodeJS.ProcessEnv) => unknown)[] = [
   listenPort,
   corsOrigins,
   apiDocsEnabled,
+  (env) => AccessTokens.fromEnv(env),
 ];
 
 /** ConfigModule's validate hook: returns the environment unchanged, or throws every broken rule at once. */
