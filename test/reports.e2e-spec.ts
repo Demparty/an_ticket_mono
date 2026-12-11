@@ -19,6 +19,7 @@ let app: TestApp;
 let server: Server;
 let prisma: PrismaService;
 let admin: string;
+let adminId: string;
 let ip = 0;
 
 beforeAll(async () => {
@@ -29,6 +30,7 @@ beforeAll(async () => {
 beforeEach(async () => {
   await resetDatabase(prisma);
   const a = await createStaff(prisma, 'admin');
+  adminId = a.id;
   admin = (await signIn(server, a.email)).accessToken;
 });
 afterAll(() => app.close());
@@ -67,8 +69,34 @@ async function order(eventId: string, quantity: number, phone = '99112233') {
   return bodyOf<{ data: { order: { id: string } } }>(res).data.order.id;
 }
 
-/** Paid the way every payment path pays: markPaid in a transaction. */
-async function sell(orderId: string) {
+/**
+ * Paid the way every payment path pays: a confirmed payment, then markPaid in a transaction. Another amount
+ * than invoiced is a manual issue (D-30).
+ */
+async function sell(orderId: string, paidAmount?: number) {
+  const { amount } = await prisma.order.findUniqueOrThrow({
+    where: { id: orderId },
+  });
+  const manual = paidAmount !== undefined && paidAmount !== amount;
+  await prisma.payment.create({
+    data: {
+      orderId,
+      invoiceId: `inv-${orderId}`,
+      amount,
+      status: manual ? 'issued_manually' : 'paid',
+      paidAmount: paidAmount ?? amount,
+      paidAt: new Date(),
+      qrText: 'qr',
+      qrImage: 'png',
+      urls: [],
+      invoiceExpiresAt: new Date(Date.now() + DAY),
+      ...(manual && {
+        resolvedById: adminId,
+        resolvedAt: new Date(),
+        resolutionReason: 'Гараар олгов',
+      }),
+    },
+  });
   const sold = await prisma.$transaction((tx) =>
     app.get(OrdersService).markPaid(tx, orderId),
   );
@@ -207,6 +235,17 @@ describe('GET /events/{eventId}/report (p6-report)', () => {
       expect(res.body).toMatchObject({ errors: [{ field }] });
     }
     await get(`/events/${randomUUID()}/report`).expect(404);
+  });
+});
+
+describe('revenue (D-41)', () => {
+  it('counts the money that came in, also for an order issued by hand at another amount', async () => {
+    const eventId = await event();
+    await sell(await order(eventId, 2));
+    await sell(await order(eventId, 1, '88112233'), 90_000);
+    const r = await report(eventId);
+    expect(r.sales).toMatchObject({ orders: 2, tickets: 3, revenue: 290_000 });
+    expect(r.sales.series.reduce((n, p) => n + p.revenue, 0)).toBe(290_000);
   });
 });
 
