@@ -7,8 +7,8 @@ import { Problem } from '../../platform/problems/problem.js';
 import { ulaanbaatarIso } from '../../platform/time/ulaanbaatar.js';
 import type { OrderInput } from '../dto/order.dto.js';
 import { lockEvent } from '../../events/services/events.service.js';
+import { seatHolding } from '../../events/services/seats.js';
 import { checkHold, HOLD_MS, maskEmail, maskPhone } from '../order-rules.js';
-import { seatHolding } from './public-events.service.js';
 
 const IP_WINDOW_MS = 10 * 60 * 1000;
 const IP_MAX_ORDERS = 5;

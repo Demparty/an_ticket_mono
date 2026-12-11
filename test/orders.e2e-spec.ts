@@ -1,7 +1,14 @@
 import type { Server } from 'node:http';
 import request from 'supertest';
 import { PrismaService } from '../src/platform/database/prisma.service.js';
-import { bodyOf, createTestApp, resetDatabase, type TestApp } from './app.js';
+import {
+  bodyOf,
+  createStaff,
+  createTestApp,
+  resetDatabase,
+  signIn,
+  type TestApp,
+} from './app.js';
 
 let app: TestApp;
 let server: Server;
@@ -175,6 +182,41 @@ describe('holding seats (§2, D-19, D-20)', () => {
       },
     });
     await order(event.id, { ...buyer, quantity: 5 }).expect(201);
+  });
+
+  it('keeps capacity at or above paid seats and valid holds, ignoring expired ones (§2.1)', async () => {
+    const event = await openEvent({ capacity: 30 });
+    await order(event.id, { ...buyer, quantity: 4 }).expect(201);
+    await order(event.id, { ...buyer, phone: '88112233', quantity: 3 }).expect(
+      201,
+    );
+    await prisma.order.updateMany({
+      where: { phone: '88112233' },
+      data: { status: 'paid' },
+    });
+    await order(event.id, { ...buyer, phone: '95112233', quantity: 5 }).expect(
+      201,
+    );
+    await prisma.order.updateMany({
+      where: { phone: '95112233' },
+      data: {
+        expiresAt: new Date(Date.now() - 1),
+        createdAt: new Date(Date.now() - 2),
+      },
+    });
+    await createStaff(prisma, 'admin');
+    const { accessToken } = await signIn(server, 'admin@an.test');
+    const patch = (capacity: number) =>
+      request(server)
+        .patch(`/v1/events/${event.id}`)
+        .set('Authorization', `Bearer ${accessToken}`)
+        .send({ capacity, buyerLimit: 5 });
+    const below = await patch(6);
+    expect(below.status).toBe(422);
+    expect(below.body).toMatchObject({
+      errors: [{ field: 'capacity', code: 'out_of_range', params: { min: 7 } }],
+    });
+    await patch(7).expect(200);
   });
 
   it.each([

@@ -5,6 +5,7 @@ import type { Principal } from '../../platform/http/principal.js';
 import { Problem } from '../../platform/problems/problem.js';
 import { ulaanbaatarIso } from '../../platform/time/ulaanbaatar.js';
 import { checkEventRules, DEFAULT_BUYER_LIMIT } from '../event-rules.js';
+import { seatsTaken } from './seats.js';
 
 export interface NewEvent {
   name: string;
@@ -91,6 +92,13 @@ export class EventsService {
         },
         patch.buyerLimit !== undefined,
       );
+      if (patch.capacity !== undefined) {
+        const taken =
+          (await seatsTaken(tx, [eventId], new Date())).get(eventId) ?? 0;
+        // §2.1: seats already sold or held stay theirs.
+        if (patch.capacity < taken)
+          throw Problem.field('capacity', 'out_of_range', { min: taken });
+      }
       // Prisma leaves a field alone when its value is undefined.
       const updated = await tx.event.update({
         where: { id: eventId },
