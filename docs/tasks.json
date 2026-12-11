@@ -12,7 +12,7 @@
       "id": "p2-schema",
       "title": "`order` хүснэгт: EVENT, овог, нэр, и-мэйл, хэвшүүлсэн утас, тоо, нэгж үнэ, нийт дүн, төлөв (reserved/paid/expired), нөөц дуусах цаг, хувийн token-ий hash",
       "done_when": "migration + CHECK (тоо ≥ 1, дүн = тоо × үнэ, утас 8 орон); (event_id, phone) ба (event_id, status) index; test/schema.e2e-spec.ts дүрэм бүрийг шалгана",
-      "passes": false
+      "passes": true
     },
     {
       "id": "p2-order",
