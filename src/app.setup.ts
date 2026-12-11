@@ -4,7 +4,7 @@ import type { NextFunction, Request, Response } from 'express';
 import { REQUEST_ID_HEADER, requestId } from './platform/http/request-id.js';
 import { ProblemFilter } from './platform/problems/problem.filter.js';
 
-export const API_PREFIX = 'v1';
+const API_PREFIX = 'v1';
 
 /** The frontend's dev servers (Next.js, Vite), allowed when CORS_ORIGINS is unset outside production. */
 const DEV_ORIGINS = ['http://localhost:3000', 'http://localhost:5173'];

@@ -39,10 +39,18 @@ export class Problem extends HttpException {
   /** Sent with the error, e.g. Retry-After on 429. */
   readonly headers: Record<string, string>;
 
-  /** 429 telling the client when it may try again. */
-  static rateLimited(retryAfterSeconds: number) {
+  /** 503 when a transaction could not start or finish in time under load; the client retries shortly. */
+  static busy() {
+    return new Problem(503, 'busy', null, [], {
+      headers: { 'Retry-After': '2' },
+    });
+  }
+
+  /** 429 telling the client to wait until `untilMs` (whole seconds, at least one). */
+  static rateLimited(untilMs: number, nowMs: number) {
+    const seconds = Math.max(1, Math.ceil((untilMs - nowMs) / 1000));
     return new Problem(429, 'rate_limited', null, [], {
-      headers: { 'Retry-After': String(retryAfterSeconds) },
+      headers: { 'Retry-After': String(seconds) },
     });
   }
 

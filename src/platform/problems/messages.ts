@@ -5,7 +5,7 @@ export type ProblemCode = keyof typeof MESSAGES.problems;
 /** Every field error code; the catalogue holds its Mongolian message template. */
 export type FieldCode = keyof typeof MESSAGES.fields;
 /** Situations explained in a problem's `detail`. */
-export type DetailKey = keyof typeof MESSAGES.details;
+type DetailKey = keyof typeof MESSAGES.details;
 
 type Params = Record<string, unknown>;
 

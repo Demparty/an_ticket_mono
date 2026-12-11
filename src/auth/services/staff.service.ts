@@ -11,7 +11,7 @@ import { hashPassword } from '../password.js';
 import { SessionsService } from './sessions.service.js';
 
 /** Staff as the API shows them; the password hash never leaves this file. */
-export function staffView(staff: Staff) {
+function staffView(staff: Staff) {
   return {
     id: staff.id,
     email: staff.email,

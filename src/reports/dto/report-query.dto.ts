@@ -1,4 +1,4 @@
-import type { OrderStatus } from '../../generated/prisma/client.js';
+import { OrderStatus } from '../../generated/prisma/enums.js';
 import { fieldOf, optionalEnum } from '../../platform/input/body.js';
 import { Problem } from '../../platform/problems/problem.js';
 import {
@@ -7,11 +7,6 @@ import {
 } from '../../platform/time/ulaanbaatar.js';
 import type { Bucket } from '../report-rules.js';
 
-const ORDER_STATUSES = [
-  'reserved',
-  'paid',
-  'expired',
-] as const satisfies readonly OrderStatus[];
 /** openapi.yaml PageSize. */
 const DEFAULT_PAGE_SIZE = 50;
 const MAX_PAGE_SIZE = 200;
@@ -97,7 +92,7 @@ export function parseOrderFilter(query: unknown) {
     throw Problem.field('search', 'invalid_format');
   if (search && search.length > MAX_SEARCH_LENGTH)
     throw Problem.field('search', 'too_long', { max: MAX_SEARCH_LENGTH });
-  return { status: oneOf(query, 'status', ORDER_STATUSES), search };
+  return { status: oneOf(query, 'status', Object.values(OrderStatus)), search };
 }
 
 export function parseAttended(query: unknown): boolean | undefined {

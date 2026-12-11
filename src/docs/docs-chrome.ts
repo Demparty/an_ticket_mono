@@ -12,21 +12,10 @@ interface GuideEntry {
   group: string;
 }
 
-/** The part of the Mermaid bundle (`window.mermaid`) the guides use. */
-interface MermaidApi {
-  initialize(config: {
-    startOnLoad: boolean;
-    theme: string;
-    fontFamily: string;
-  }): void;
-  run(options: { nodes: HTMLElement[] }): Promise<void>;
-}
-
-/** The globals Swagger UI and the Mermaid bundle leave on `window`. */
+/** The global Swagger UI leaves on `window`. */
 declare global {
   interface Window {
     ui?: SwaggerUi;
-    mermaid?: MermaidApi;
   }
 }
 
@@ -42,8 +31,6 @@ export interface DocsChromeConfig {
   specUrl: string;
   /** The guide list route; its `/<slug>` serves one guide as a route-less spec. */
   guidesUrl: string;
-  /** The Mermaid bundle, or null to show diagram sources as text. */
-  mermaidUrl: string | null;
   /** Prefix of the localStorage keys for the theme and the folded sidebar. */
   storageKey: string;
   labels: DocsLabels;
@@ -150,67 +137,6 @@ export function installDocsChrome(config: DocsChromeConfig): void {
       else if (Date.now() - started < 5_000) setTimeout(poll, 50);
     };
     poll();
-  };
-
-  // Mermaid blocks in docs/ (```mermaid) become diagrams; the bundle loads once, on the first page that has one.
-  // '' when the server has no Mermaid bundle: diagram blocks then stay as their source.
-  const MERMAID_SRC = config.mermaidUrl ?? '';
-  const MERMAID_START =
-    /^\s*(%%\{.*\}%%\s*)?(erDiagram|flowchart|graph|sequenceDiagram|classDiagram|stateDiagram(-v2)?|gantt|pie|journey|mindmap|timeline)\b/;
-  let mermaidLoaded: Promise<MermaidApi> | null = null;
-  const loadMermaid = () =>
-    (mermaidLoaded ??= new Promise<MermaidApi>((done, fail) => {
-      const script = make('script', '', { src: MERMAID_SRC });
-      script.addEventListener('load', () => {
-        const api = window.mermaid;
-        if (!api) {
-          fail(new Error(`${MERMAID_SRC} did not define mermaid`));
-          return;
-        }
-        // Diagrams in the page's typeface (`--dk-font`).
-        api.initialize({
-          startOnLoad: false,
-          theme: 'neutral',
-          fontFamily: getComputedStyle(document.body).fontFamily,
-        });
-        done(api);
-      });
-      script.addEventListener('error', () => {
-        mermaidLoaded = null;
-        fail(new Error(`${MERMAID_SRC} did not load`));
-      });
-      document.head.append(script);
-    }));
-  const drawDiagrams = () => {
-    // Swagger UI's sanitizer drops the fence's language class, so a block is known by its first statement.
-    const blocks = [
-      ...document.querySelectorAll('.swagger-ui .info .description pre > code'),
-    ].filter((code) => MERMAID_START.test(code.textContent));
-    if (!blocks.length || !MERMAID_SRC) return;
-    // Swagger UI writes the description as HTML in one piece, so nodes swapped here go with the next page.
-    const nodes = blocks.map((code) => {
-      const diagram = make('div', 'dk-diagram');
-      const chart = make('div', 'mermaid');
-      chart.textContent = code.textContent;
-      diagram.append(chart);
-      code.parentElement?.replaceWith(diagram);
-      return chart;
-    });
-    loadMermaid()
-      .then((api) => api.run({ nodes }))
-      .then(() => {
-        // A wide diagram opens at its middle, where the tables are, not at an empty corner.
-        for (const chart of nodes) {
-          const box = chart.parentElement;
-          if (!box) continue;
-          box.scrollLeft = (box.scrollWidth - box.clientWidth) / 2;
-        }
-      })
-      .catch((error: unknown) => {
-        // The source stays readable when drawing fails.
-        console.warn('docs: diagrams not drawn', error);
-        for (const chart of nodes) chart.classList.add('dk-diagram-source');
-      });
   };
 
   const build = (ui: SwaggerUi, guides: GuideEntry[]) => {
@@ -464,7 +390,6 @@ export function installDocsChrome(config: DocsChromeConfig): void {
           ).startsWith(guide.title),
         () => {
           idHeadings();
-          drawDiagrams();
           scroll();
           markActive();
         },

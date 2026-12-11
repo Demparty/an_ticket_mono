@@ -79,6 +79,10 @@ export class SessionsService {
       const { session } = row;
       if (row.expiresAt <= now || !isLive(session, now))
         throw invalidRefreshToken();
+      // Past its expiry a used token is refused anyway, so its row no longer guards against reuse.
+      await tx.refreshToken.deleteMany({
+        where: { sessionId: session.id, expiresAt: { lte: now } },
+      });
       return this.issue(tx, session.staffId, session);
     });
     if (pair) return pair;

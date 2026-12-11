@@ -41,7 +41,7 @@ export class LoginThrottle {
     const first = recent[MAX_FAILURES - 1].failedAt.getTime();
     const pausedUntil = fifth + WINDOW_MS;
     if (fifth - first > WINDOW_MS || pausedUntil <= now) return;
-    throw Problem.rateLimited(Math.ceil((pausedUntil - now) / 1000));
+    throw Problem.rateLimited(pausedUntil, now);
   }
 
   async recordFailure(email: string, ip: string): Promise<void> {
@@ -75,8 +75,6 @@ export class LoginThrottle {
     });
     if (recent.length < MAX_IP_FAILURES) return;
     const oldest = recent[MAX_IP_FAILURES - 1].failedAt.getTime();
-    throw Problem.rateLimited(
-      Math.max(1, Math.ceil((oldest + WINDOW_MS - now) / 1000)),
-    );
+    throw Problem.rateLimited(oldest + WINDOW_MS, now);
   }
 }

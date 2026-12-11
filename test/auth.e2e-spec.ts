@@ -169,6 +169,22 @@ describe('sessions', () => {
     expect((await me(pair.accessToken)).status).toBe(401);
   });
 
+  it('drops a session’s expired refresh tokens when it refreshes, keeping the rest', async () => {
+    await createStaff(prisma, 'admin');
+    const first = await signIn(server, 'admin@an.test');
+    const second = bodyOf<{ data: Tokens }>(
+      await refresh(first.refreshToken).expect(200),
+    ).data;
+    await prisma.refreshToken.updateMany({
+      where: { usedAt: { not: null } },
+      data: { expiresAt: new Date(Date.now() - 1000) },
+    });
+    await refresh(second.refreshToken).expect(200);
+    const rows = await prisma.refreshToken.findMany();
+    expect(rows).toHaveLength(2);
+    expect(rows.every((row) => row.expiresAt > new Date())).toBe(true);
+  });
+
   it('refuses an unknown refresh token', async () => {
     expect((await refresh('not-a-token')).status).toBe(401);
   });

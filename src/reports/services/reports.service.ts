@@ -11,7 +11,7 @@ import {
   ulaanbaatarIso,
   ulaanbaatarMidnight,
 } from '../../platform/time/ulaanbaatar.js';
-import { ticketNumber } from '../../tickets/services/tickets.service.js';
+import { ticketNumber } from '../../tickets/ticket-number.js';
 import type { Dates, Paging } from '../dto/report-query.dto.js';
 import {
   attendanceRate,
@@ -24,17 +24,12 @@ import {
 
 type Db = Prisma.TransactionClient;
 
-export interface OrderFilter {
+interface OrderFilter {
   status?: OrderStatus;
   search?: string;
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-const STATUSES = [
-  'reserved',
-  'paid',
-  'expired',
-] as const satisfies readonly OrderStatus[];
 
 const iso = (instant: Date | null) => instant && ulaanbaatarIso(instant);
 
@@ -207,7 +202,7 @@ export class ReportsService {
       expired: count('expired'),
     };
     const total = (key: 'orders' | 'tickets') =>
-      STATUSES.reduce((n, s) => n + byStatus[s][key], 0);
+      Object.values(byStatus).reduce((n, s) => n + s[key], 0);
     return {
       filter: {
         from: dates.from ?? null,

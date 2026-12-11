@@ -60,7 +60,7 @@ export function checkHold(r: HoldRequest) {
 }
 
 /** Counted now; the late order's lapsed hold is not among the seats taken. */
-export type LatePayment = Pick<
+type LatePayment = Pick<
   HoldRequest,
   'quantity' | 'capacity' | 'buyerLimit' | 'seatsTaken' | 'buyerTaken'
 >;

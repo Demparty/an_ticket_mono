@@ -6,7 +6,7 @@ import { resolve } from 'node:path';
 import { setupDocs } from './setup-docs.js';
 
 /** The hand-written contract (D-14): the docs show it as is, nothing is generated from code. */
-export const API_SPEC_FILE = 'openapi/openapi.yaml';
+const API_SPEC_FILE = 'openapi/openapi.yaml';
 
 export function loadApiSpec(file = API_SPEC_FILE): OpenAPIObject {
   const spec = load(readFileSync(resolve(file), 'utf8'));

@@ -99,6 +99,8 @@ model LoginFailure {
 
   @@index([emailKey, failedAt])
   @@index([ipKey, failedAt])
+  /// The purge of old rows on every failure.
+  @@index([failedAt])
   @@map("login_failure")
 }
 
@@ -174,6 +176,8 @@ model Order {
   @@unique([id, eventId])
   @@index([eventId, phone])
   @@index([eventId, status, expiresAt])
+  /// The expiry job's lapsed holds across EVENTs.
+  @@index([status, expiresAt])
   @@index([ipKey, createdAt])
   @@map("order")
 }

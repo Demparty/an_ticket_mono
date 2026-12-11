@@ -75,10 +75,9 @@ const UI_TEXT: Record<string, string> = {
   'Value:': 'Утга:',
 };
 
-export interface DocsUiOptions {
+interface DocsUiOptions {
   specUrl: string;
   guidesUrl: string;
-  mermaidUrl: string | null;
   storageKey: string;
 }
 
@@ -283,9 +282,6 @@ html.dark-mode #swagger-ui :is(.json-schema-2020-12__title, .json-schema-2020-12
 #swagger-ui .tab li.active { color: var(--dk-text); font-weight: 600; }
 html.dark-mode .swagger-ui .opblock-tag, html.dark-mode .swagger-ui .info .title { color: var(--dk-text); }
 
-/* Diagrams in guides keep their natural size and scroll inside their box; the light card keeps them readable in dark mode. */
-.swagger-ui .info .description .dk-diagram { margin: 16px 0; padding: 16px; overflow-x: auto; border: 1px solid var(--dk-border); border-radius: 8px; background: #fff; }
-.swagger-ui .info .description .dk-diagram-source { white-space: pre; font: 13px var(--dk-mono); color: #1c1e21; }
 /* A guide from docs/ shows only its text: its own H1 is the title, and it has no routes to filter or try. */
 body.dk-guide .swagger-ui .info .main, body.dk-guide .swagger-ui .filter-container,
 body.dk-guide .swagger-ui .scheme-container, body.dk-guide .swagger-ui .wrapper > section.block > h3 { display: none; }
@@ -299,7 +295,6 @@ export function createDocsUi(options: DocsUiOptions): SwaggerCustomOptions {
   const chrome: DocsChromeConfig = {
     specUrl: options.specUrl,
     guidesUrl: options.guidesUrl,
-    mermaidUrl: options.mermaidUrl,
     storageKey: options.storageKey,
     labels: LABELS,
     uiText: UI_TEXT,

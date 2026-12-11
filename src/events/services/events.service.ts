@@ -21,7 +21,7 @@ export interface NewEvent {
 export type EventPatch = Partial<NewEvent>;
 
 /** An EVENT as the API shows it, times in Ulaanbaatar wall time. */
-export function eventView(event: Event) {
+function eventView(event: Event) {
   return {
     id: event.id,
     name: event.name,
