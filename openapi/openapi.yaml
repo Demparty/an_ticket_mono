@@ -42,6 +42,10 @@ info:
     биш: frontend `GET /public/orders/{token}`-ийг 3 секундээс доошгүй зайтай асууж `status`-ыг харна. Захиалгыг
     `paid` болгох нь зөвхөн сервер Verify.MN-тэй тулгасны дараа (D-26…D-28).
 
+    Мөнгө орсон ч захиалгад автоматаар тооцогдоогүй төлбөр (дүн зөрсөн, эсвэл суудал дууссан) админы тулгалтад
+    гарна: `GET /payments/reconciliation`. Админ «гараар олгох» (суудал хүрэлцвэл захиалга `paid`) эсвэл «буцаалт
+    хийсэн» гэж шалтгаантай нэг удаа шийднэ (D-24, D-30). Систем мөнгө буцаахгүй.
+
     ## Хүсэлтийн дугаар
 
     Хариу бүр `X-Request-Id` header-тэй; алдааны `requestId` түүнтэй ижил. Frontend өөрийн
@@ -69,7 +73,7 @@ tags:
     description: Нийтэд харагдах EVENT, худалдан авагчийн захиалга ба хувийн холбоос.
   - name: Төлбөр
     x-module: payments
-    description: Verify.MN QPay нэхэмжлэх ба төлбөрийн мэдэгдэл.
+    description: Verify.MN QPay нэхэмжлэх, төлбөрийн мэдэгдэл, зөрсөн төлбөрийн тулгалт.
 paths:
   /health:
     get:
@@ -649,6 +653,73 @@ paths:
         '401': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/Problem' }
         '502': { $ref: '#/components/responses/Problem' }
+  /payments/reconciliation:
+    get:
+      tags: [Төлбөр]
+      operationId: listReconciliation
+      summary: Тулгалтын жагсаалт
+      description: >-
+        Мөнгө орсон ч автоматаар тооцогдоогүй төлбөрүүд (`mismatch`) ба шийдсэн нь (`issued_manually`,
+        `refund_marked`), шинэ нь эхэндээ. Захиалагчийн утас, и-мэйл бүтнээрээ (буцаалтад холбогдоно, D-30).
+      x-permission: [admin]
+      responses:
+        '200':
+          description: Тулгалтын төлбөрүүд.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/ReconciliationCase' }, description: Төлбөрүүд. }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+  /payments/{paymentId}/issue:
+    parameters:
+      - $ref: '#/components/parameters/PaymentId'
+    post:
+      tags: [Төлбөр]
+      operationId: issueManually
+      summary: Гараар олгох
+      description: >-
+        `mismatch` төлбөрийн захиалгыг `paid` болгоно. Зөвхөн суудал шалгана (утасны лимитийг давж болно, D-30);
+        хүрэлцэхгүй бол `409 sold_out`. Аль хэдийн шийдсэн бол `409 payment_resolved` (Verify.MN-ээр `paid` болсон ч мөн); хүлээгдэж буй (`pending`) төлбөр `404`. Хэн, хэзээ, шалтгаан хадгалагдана.
+      x-permission: [admin]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Resolution' }
+      responses:
+        '200': { $ref: '#/components/responses/ReconciliationCaseResponse' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+  /payments/{paymentId}/refund-mark:
+    parameters:
+      - $ref: '#/components/parameters/PaymentId'
+    post:
+      tags: [Төлбөр]
+      operationId: markRefunded
+      summary: Буцаалт хийсэн гэж тэмдэглэх
+      description: >-
+        Мөнгийг Verify.MN эсвэл банк дээр гараар буцаасны дараа `mismatch` төлбөрийг хаана; захиалга өөрчлөгдөхгүй.
+        Аль хэдийн шийдсэн бол `409 payment_resolved` (Verify.MN-ээр `paid` болсон ч мөн); хүлээгдэж буй (`pending`) төлбөр `404`. Хэн, хэзээ, шалтгаан хадгалагдана.
+      x-permission: [admin]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Resolution' }
+      responses:
+        '200': { $ref: '#/components/responses/ReconciliationCaseResponse' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
 components:
   securitySchemes:
     bearer:
@@ -661,6 +732,12 @@ components:
       in: path
       required: true
       description: EVENT-ийн дугаар.
+      schema: { type: string, format: uuid }
+    PaymentId:
+      name: paymentId
+      in: path
+      required: true
+      description: Төлбөрийн дугаар.
       schema: { type: string, format: uuid }
     StaffId:
       name: staffId
@@ -711,6 +788,15 @@ components:
             required: [data]
             properties:
               data: { $ref: '#/components/schemas/Staff', description: Ажилтан. }
+    ReconciliationCaseResponse:
+      description: Шийдсэн төлбөр.
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [data]
+            properties:
+              data: { $ref: '#/components/schemas/ReconciliationCase', description: Төлбөр. }
     EventResponse:
       description: EVENT.
       content:
@@ -797,6 +883,65 @@ components:
               logo: { type: string, description: Логоны URL. }
               link: { type: string, description: Аппыг нээх холбоос. }
         expiresAt: { type: string, format: date-time, description: 'Нэхэмжлэх дуусах цаг (24 цаг); суудлын нөөцийн хугацаа биш.' }
+    Resolution:
+      type: object
+      required: [reason]
+      properties:
+        reason: { type: string, minLength: 1, maxLength: 500, description: Шалтгаан (жишээ нь буцаалтын гүйлгээний утга). }
+    ReconciliationCase:
+      type: object
+      required: [id, status, invoiceId, amount, paidAmount, paidAt, order, resolution]
+      properties:
+        id: { type: string, format: uuid, description: Төлбөрийн дугаар. }
+        status:
+          type: string
+          enum: [mismatch, issued_manually, refund_marked]
+          description: '`mismatch` шийдээгүй; бусад нь админы шийдвэр.'
+        invoiceId: { type: string, description: Verify.MN-ийн нэхэмжлэхийн дугаар. }
+        amount: { type: integer, description: Нэхэмжилсэн дүн. }
+        paidAmount: { type: integer, description: Verify.MN-ийн баталсан дүн. }
+        paidAt: { type: string, format: date-time, description: Төлсөн цаг. }
+        order:
+          description: Төлбөрийн захиалга.
+          type: object
+          required: [id, status, quantity, amount, event, buyer]
+          properties:
+            id: { type: string, format: uuid, description: Захиалгын дугаар. }
+            status: { type: string, enum: [reserved, paid, expired], description: Захиалгын төлөв. }
+            quantity: { type: integer, description: Суудлын тоо. }
+            amount: { type: integer, description: Захиалгын дүн. }
+            event:
+              description: EVENT.
+              type: object
+              required: [id, name]
+              properties:
+                id: { type: string, format: uuid, description: EVENT-ийн дугаар. }
+                name: { type: string, description: EVENT-ийн нэр. }
+            buyer:
+              description: Захиалагч, далдлаагүй (D-30).
+              type: object
+              required: [lastName, firstName, phone, email]
+              properties:
+                lastName: { type: string, description: Овог. }
+                firstName: { type: string, description: Нэр. }
+                phone: { type: string, description: 8 оронтой утас. }
+                email: { type: string, description: И-мэйл. }
+        resolution:
+          description: Админы шийдвэр; `mismatch` үед null.
+          oneOf:
+            - type: 'null'
+            - type: object
+              required: [by, at, reason]
+              properties:
+                by:
+                  description: Шийдсэн админ.
+                  type: object
+                  required: [id, name]
+                  properties:
+                    id: { type: string, format: uuid, description: Ажилтны дугаар. }
+                    name: { type: string, description: Ажилтны нэр. }
+                at: { type: string, format: date-time, description: Шийдсэн цаг. }
+                reason: { type: string, description: Шалтгаан. }
     StaffRole:
       description: '`admin` бүх EVENT, тохиргоо, тайланд хандана; `checker` зөвхөн томилогдсон EVENT-ийн QR шалгана.'
       type: string

@@ -1,6 +1,11 @@
 import { createHash } from 'node:crypto';
 import { PrismaService } from '../src/platform/database/prisma.service.js';
-import { createTestApp, resetDatabase, type TestApp } from './app.js';
+import {
+  createStaff,
+  createTestApp,
+  resetDatabase,
+  type TestApp,
+} from './app.js';
 
 /** A valid EVENT; each case overrides one field to break one rule. */
 const event = {
@@ -194,6 +199,7 @@ describe('payment rules (p3-schema)', () => {
     ).id;
   });
   afterAll(() => app.close());
+  const resetPayments = () => prisma.payment.deleteMany({ where: { orderId } });
 
   it('stores an open invoice and a confirmed one', async () => {
     const open = await prisma.payment.create({ data: payment() });
@@ -218,6 +224,31 @@ describe('payment rules (p3-schema)', () => {
     await expect(
       prisma.payment.create({ data: { ...payment(), ...change } }),
     ).rejects.toThrow(constraint);
+  });
+
+  it('keeps a resolution whole: who, when and why, only on a resolved payment (D-24)', async () => {
+    const admin = await createStaff(prisma, 'admin');
+    const resolved = {
+      status: 'refund_marked' as const,
+      ...paid,
+      resolvedById: admin.id,
+      resolvedAt: new Date(),
+      resolutionReason: 'Банкаар буцаав',
+    };
+    await prisma.payment.create({ data: { ...payment(), ...resolved } });
+    await resetPayments();
+    for (const change of [
+      { resolutionReason: ' ' },
+      { resolutionReason: null },
+      { resolutionReason: 'x'.repeat(501) },
+      { resolvedAt: null },
+      { status: 'mismatch' as const },
+    ])
+      await expect(
+        prisma.payment.create({
+          data: { ...payment(), ...resolved, ...change },
+        }),
+      ).rejects.toThrow('payment_resolution_fields');
   });
 
   it('allows a mismatch with another amount, one invoice per order, and keeps the order', async () => {

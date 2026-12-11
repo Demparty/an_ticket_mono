@@ -2,6 +2,7 @@ import { Problem } from '../platform/problems/problem.js';
 import {
   checkHold,
   latePaymentFits,
+  seatsFit,
   maskEmail,
   maskPhone,
   normalizePhone,
@@ -104,6 +105,13 @@ describe('latePaymentFits (D-26)', () => {
 
   it('fits exactly at the seats and the buyer limit', () => {
     expect(latePaymentFits(late)).toBe(true);
+  });
+
+  it('checks seats alone for a manual issue (D-30)', () => {
+    const overLimit = { ...late, buyerTaken: 5 };
+    expect(latePaymentFits(overLimit)).toBe(false);
+    expect(seatsFit(overLimit)).toBe(true);
+    expect(seatsFit({ ...late, seatsTaken: 8 })).toBe(false);
   });
 
   it('does not fit one seat or one ticket over', () => {

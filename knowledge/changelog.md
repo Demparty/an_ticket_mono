@@ -5,6 +5,14 @@
 
 ## 2026-12-11
 
+### Админы тулгалт (`p3-reconcile`)
+
+- `GET /payments/reconciliation`, `POST /payments/{id}/issue`, `POST /payments/{id}/refund-mark` (зөвхөн admin):
+  `mismatch` төлбөрийг шалтгаантай нэг удаа шийднэ. «Гараар олгох» зөвхөн суудал шалгана (`409 sold_out`), утасны
+  лимитийг давж болно (D-30); «буцаалт хийсэн» захиалгад хүрэхгүй. Хоёр админ зэрэг шийдвэл нэг нь `409 payment_resolved`.
+- Төлбөрийн төлөвт `issued_manually`, `refund_marked`; хэн, хэзээ, шалтгаан төлбөрийн мөрөнд CHECK-тэй.
+- Deploy: migration `20261211050000_payment_resolution`.
+
 ### Нөөц дуусгах job (`p3-expiry`)
 
 - `HoldExpiry` (`main.ts`-ээс эхэлнэ, минут тутам): хугацаа нь дууссан `reserved` захиалгыг (нэг удаад 100)
