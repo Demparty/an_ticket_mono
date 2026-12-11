@@ -45,6 +45,25 @@ export class TicketsService {
     return tickets.map((t) => this.view(t));
   }
 
+  /**
+   * Names or clears one ticket's attendee (D-31), only a ticket of this order: any other id is 404, so an order
+   * link cannot touch another order's tickets.
+   */
+  async setAttendeeName(
+    orderId: string,
+    ticketId: string,
+    attendeeName: string | null,
+  ) {
+    const named = await this.prisma.ticket.updateMany({
+      where: { id: ticketId, orderId },
+      data: { attendeeName },
+    });
+    if (named.count === 0) throw new Problem(404, 'not_found');
+    return this.view(
+      await this.prisma.ticket.findUniqueOrThrow({ where: { id: ticketId } }),
+    );
+  }
+
   /** The guest page: this one ticket and its EVENT, nothing of the buyer or the order's other tickets. */
   async getByToken(token: string) {
     const id =

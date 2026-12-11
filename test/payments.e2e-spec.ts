@@ -585,4 +585,69 @@ describe('tickets on payment (p4-issue)', () => {
     for (const bad of [forged, 'nope', 'x'.repeat(200)])
       await request(server).get(`/v1/public/tickets/${bad}`).expect(404);
   });
+
+  it('lets the order link name and clear its own tickets only (p4-names)', async () => {
+    const eventId = await openEvent();
+    const { token, order } = await reservedOrder(eventId, '99112233', 2);
+    await pay(token).expect(200);
+    verifyMn.states.set(`inv-${order.id}`, {
+      status: 'PAID',
+      amount: 2 * 50_000,
+      paidAt: new Date(),
+    });
+    await callback(order.id).expect(204);
+    const otherId = await paidInvoice(eventId, '88112233', 1);
+    await callback(otherId).expect(204);
+    const [mine] = await ticketsOf(order.id);
+    const [theirs] = await ticketsOf(otherId);
+    const name = (ticketId: string, attendeeName: unknown, link = token) =>
+      request(server)
+        .put(`/v1/public/orders/${link}/tickets/${ticketId}/name`)
+        .send({ attendeeName });
+
+    const named = await name(mine.id, '\t Сараа\n').expect(200);
+    expect(named.body).toMatchObject({
+      data: { id: mine.id, number: '0001', attendeeName: 'Сараа' },
+    });
+    const page = await request(server).get(`/v1/public/orders/${token}`);
+    expect(page.body).toMatchObject({
+      data: { tickets: [{ attendeeName: 'Сараа' }, { attendeeName: null }] },
+    });
+    const guestToken = app.get(TicketLinks).token(mine.id);
+    const guest = await request(server).get(`/v1/public/tickets/${guestToken}`);
+    expect(guest.body).toMatchObject({ data: { attendeeName: 'Сараа' } });
+    await name(mine.id, null).expect(200);
+    expect((await ticketsOf(order.id))[0].attendeeName).toBeNull();
+
+    // Another order's ticket, a guest's ticket link as the order link, a bad id: nothing to name.
+    await name(theirs.id, 'Бат').expect(404);
+    await name(mine.id, 'Бат', guestToken).expect(404);
+    await name('nope', 'Бат').expect(404);
+    expect((await ticketsOf(otherId))[0].attendeeName).toBeNull();
+
+    for (const [bad, code] of [
+      ['   ', 'required'],
+      [undefined, 'required'],
+      [5, 'required'],
+      ['x'.repeat(101), 'too_long'],
+      ['Са\u0000раа', 'invalid_format'],
+      ['Са\nраа', 'invalid_format'],
+    ] as const) {
+      const res = await name(mine.id, bad);
+      expect(res.status).toBe(422);
+      expect(res.body).toMatchObject({
+        errors: [{ field: 'attendeeName', code }],
+      });
+    }
+  });
+
+  it('has no ticket to name before the order is paid (p4-names)', async () => {
+    const { token } = await reservedOrder();
+    await request(server)
+      .put(
+        `/v1/public/orders/${token}/tickets/00000000-0000-7000-8000-000000000000/name`,
+      )
+      .send({ attendeeName: 'Сараа' })
+      .expect(404);
+  });
 });
