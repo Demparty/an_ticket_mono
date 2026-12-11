@@ -1,4 +1,5 @@
 import { corsOrigins, listenPort } from './app.setup.js';
+import { apiDocsEnabled } from './docs/api-docs.js';
 
 /**
  * Every environment rule, checked once before any module is built, so a bad deploy names all its
@@ -11,6 +12,7 @@ const ENV_RULES: ((env: NodeJS.ProcessEnv) => unknown)[] = [
   },
   listenPort,
   corsOrigins,
+  apiDocsEnabled,
 ];
 
 /** ConfigModule's validate hook: returns the environment unchanged, or throws every broken rule at once. */

@@ -17,3 +17,13 @@ export async function createTestApp(
   await app.init();
   return app;
 }
+
+/**
+ * A response body as the shape a test expects. Supertest types it as `any`; naming the shape here is the
+ * one place a test trusts the wire shape, and the assertions that follow are what check it.
+ */
+// eslint-disable-next-line @typescript-eslint/no-unnecessary-type-parameters -- the caller names the shape
+export function bodyOf<T>(res: { body: unknown }): T {
+  // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- see above
+  return res.body as T;
+}

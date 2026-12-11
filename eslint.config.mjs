@@ -24,8 +24,8 @@ export default defineConfig(
     },
   },
   {
-    // Nest modules can be empty: @Module supplies their wiring metadata.
-    files: ['src/**/*.module.ts'],
+    // Nest modules can be empty: @Module supplies their wiring metadata (the docs e2e builds an empty one).
+    files: ['src/**/*.module.ts', 'test/docs.e2e-spec.ts'],
     rules: {
       '@typescript-eslint/no-extraneous-class': [
         'error',

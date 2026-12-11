@@ -23,12 +23,13 @@ info:
 servers:
   - url: /v1
 tags:
-  - name: Платформ
+  - name: Систем
+    x-module: system
     description: Үйлчилгээний төлөв, хувилбар.
 paths:
   /health:
     get:
-      tags: [Платформ]
+      tags: [Систем]
       operationId: getHealth
       summary: Үйлчилгээ ба өгөгдлийн сан ажиллаж буй эсэх
       x-permission: null
@@ -54,7 +55,7 @@ paths:
           $ref: '#/components/responses/Problem'
   /version:
     get:
-      tags: [Платформ]
+      tags: [Систем]
       operationId: getVersion
       summary: Ажиллаж буй хувилбар
       x-permission: null
