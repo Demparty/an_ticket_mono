@@ -47,7 +47,7 @@ export class VerifyMn {
   constructor(
     private readonly apiKey: string | null,
     private readonly apiUrl: string,
-    /** This API's public address; null → no callback, payments are confirmed by the expiry job only. */
+    /** This API's public address; null → no callback: only the expiry job sees a payment, and only one made before the hold lapsed. */
     private readonly publicApiUrl: string | null,
   ) {}
 

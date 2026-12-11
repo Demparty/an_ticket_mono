@@ -60,7 +60,7 @@
       "id": "p3-expiry",
       "title": "Нөөц дуусгах job (D-28): хугацаа дууссан reserved-ийг Verify.MN-тэй тулгаж expired эсвэл paid болгох",
       "done_when": "e2e: OPEN/EXPIRED/нэхэмжлэхгүй → expired; PAID → paid; Verify.MN алдаа → reserved хэвээр",
-      "passes": false
+      "passes": true
     },
     {
       "id": "p3-reconcile",

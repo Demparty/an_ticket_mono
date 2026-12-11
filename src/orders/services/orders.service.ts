@@ -123,12 +123,35 @@ export class OrdersService {
       })
     )
       return false;
-    // Guarded: a writer that skipped the EVENT lock cannot be overwritten unseen.
+    // Guarded against a paid order. The expiry job flips a lapsed hold to expired without the EVENT lock;
+    // neither holds seats, so the seat check above covers both.
     const sold = await tx.order.updateMany({
-      where: { id: orderId, status: order.status },
+      where: { id: orderId, status: { in: ['reserved', 'expired'] } },
       data: { status: 'paid' },
     });
     return sold.count === 1;
+  }
+
+  /** Reserved orders whose hold ran out, for the expiry job (§7): a page by id, after `afterId` when given. */
+  lapsedHolds(now: Date, take: number, afterId?: string) {
+    return this.prisma.order.findMany({
+      where: {
+        status: 'reserved',
+        expiresAt: { lte: now },
+        ...(afterId ? { id: { gt: afterId } } : {}),
+      },
+      orderBy: { id: 'asc' },
+      take,
+      select: { id: true },
+    });
+  }
+
+  /** reserved → expired once the hold ran out; frees its seats and limit. No-op if already settled. */
+  async expire(orderId: string, now: Date) {
+    await this.prisma.order.updateMany({
+      where: { id: orderId, status: 'reserved', expiresAt: { lte: now } },
+      data: { status: 'expired' },
+    });
   }
 
   /** 404 for any token that names no order; the token is never logged or stored. */

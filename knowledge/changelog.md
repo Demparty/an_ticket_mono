@@ -5,6 +5,13 @@
 
 ## 2026-12-11
 
+### Нөөц дуусгах job (`p3-expiry`)
+
+- `HoldExpiry` (`main.ts`-ээс эхэлнэ, минут тутам): хугацаа нь дууссан `reserved` захиалгыг (нэг удаад 100)
+  Verify.MN-тэй тулгана. Нэхэмжлэхгүй, `OPEN`/`EXPIRED` эсвэл `mismatch` бол `expired`; `PAID` бол callback-тай
+  ижил замаар бүртгэнэ (D-26). Verify.MN хариулахгүй бол `reserved` хэвээр, дараагийн минутад дахин.
+- Олон instance дээр аюулгүй: бичилт бүр төлөвөөр хамгаалагдсан. Migration, шинэ env байхгүй.
+
 ### Төлбөрийн callback (`p3-callback`)
 
 - `GET /payments/verify-mn/callback`: `x-verify-signature`-ийг `VERIFY_WEBHOOK_SECRET`-ээр (солих үед таслалаар
