@@ -61,3 +61,59 @@ export function requireEnum<T extends string>(
   if (value === undefined) throw Problem.field(field, 'required');
   return value;
 }
+
+// Columns are PostgreSQL integer; a larger value would fail in the database instead of here.
+const MAX_INTEGER = 2_147_483_647;
+
+function integer(field: string, value: unknown, min: number) {
+  if (typeof value !== 'number' || !Number.isSafeInteger(value))
+    throw Problem.field(field, 'integer_expected');
+  if (value < min || value > MAX_INTEGER)
+    throw Problem.field(field, 'out_of_range', { min, max: MAX_INTEGER });
+  return value;
+}
+
+/** A whole number of at least `min`. */
+export function requireInteger(body: unknown, field: string, min: number) {
+  return integer(field, fieldOf(body, field), min);
+}
+
+/** For PATCH: absent → undefined (keep), else a whole number of at least `min`. */
+export function optionalInteger(body: unknown, field: string, min: number) {
+  const value = fieldOf(body, field);
+  return value === undefined ? undefined : integer(field, value, min);
+}
+
+// An offset is required: a bare local time would be read in the server's zone, not the sender's.
+const INSTANT =
+  /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,9})?)?(Z|[+-]\d{2}:\d{2})$/;
+
+function instant(field: string, value: unknown) {
+  if (value === undefined || value === null || value === '')
+    throw Problem.field(field, 'required');
+  if (typeof value !== 'string' || !INSTANT.test(value) || !realDate(value))
+    throw Problem.field(field, 'date_expected');
+  return new Date(Date.parse(value));
+}
+
+/** Date.parse rolls 2026-02-30 over to 2 March; a real date survives the round trip. */
+function realDate(value: string) {
+  const [year, month, day] = value.slice(0, 10).split('-').map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return (
+    date.getUTCMonth() === month - 1 &&
+    date.getUTCDate() === day &&
+    !Number.isNaN(Date.parse(value))
+  );
+}
+
+/** An ISO 8601 date-time with an offset or Z. */
+export function requireInstant(body: unknown, field: string) {
+  return instant(field, fieldOf(body, field));
+}
+
+/** For PATCH: absent → undefined (keep), else an ISO 8601 date-time with an offset. */
+export function optionalInstant(body: unknown, field: string) {
+  const value = fieldOf(body, field);
+  return value === undefined ? undefined : instant(field, value);
+}
