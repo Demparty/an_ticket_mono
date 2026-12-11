@@ -25,7 +25,7 @@ Project rules live in `.clean/` and `CLAUDE.md`; this skill only says how they m
 | Need | Run | Never |
 |---|---|---|
 | Client after a schema change | `pnpm prisma:generate` | edit `src/generated/` |
-| New migration | `pnpm prisma:migrate --name <change> --create-only`, read the SQL, then `pnpm prisma:migrate` | edit an applied migration; `db push` |
+| New migration | `cp prisma/schema.prisma $TMPDIR/old.prisma` before editing the schema, then `pnpm -s exec prisma migrate diff --from-schema $TMPDIR/old.prisma --to-schema prisma/schema.prisma --script` into `prisma/migrations/<yyyymmddhhmmss>_<change>/migration.sql`; append the CHECK constraints by hand (Prisma does not write them). `migrate dev` is not used here. | edit a migration already on `main`; `db push` |
 | Apply migrations (deploy, e2e) | `pnpm prisma:deploy` | `migrate dev` against a shared or production DB |
 | Check drift | `pnpm test:e2e` (global setup) or `prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --exit-code` | |
 | Wipe a DB | only with the user's explicit consent, per `.agents/skills/prisma-cli/references/agent-safety.md` | `migrate reset`, `--force-reset`, `--accept-data-loss` on your own |

@@ -2,7 +2,7 @@
 
 Шинэ жилийн EVENT-ийн тасалбарын системийн **backend**: захиалга, QPay төлбөр, QR тасалбар, үүдний шалгалт, тайлан.
 NestJS, Prisma, PostgreSQL, гараар бичсэн OpenAPI 3.1. Frontend тусдаа repo; энд frontend код бичихгүй.
-1-р үеийн суурь бүтэц (`/v1/health`, алдааны хэлбэр, CORS, тест, CI) бий; бизнесийн модуль хараахан байхгүй. Энэ файл бол газрын зураг: дүрмийг өөрөө агуулахгүй, хаана байгааг заана.
+Үе шатын төлөв [roadmap](docs/roadmap.md)-д. Энэ файл бол газрын зураг: дүрмийг өөрөө агуулахгүй, хаана байгааг заана.
 
 ## Хаана юу байна
 
@@ -42,8 +42,9 @@ NestJS, Prisma, PostgreSQL, гараар бичсэн OpenAPI 3.1. Frontend ту
    (`main`-аас хойш; standards ба spec) ажиллуулж, олдсоныг зас. Эрсдэлтэй хэсэгт доорх review agent нэм.
 8. **Төлөвөө шинэчил**: `done_when` биелсэн бол `passes: true`; changelog-д өдрийн мөр (migration байвал
    deploy мөрөнд нэрээр нь), roadmap-ийн төлөв, урт хугацааны шийдвэрийг `decisions.md`-д.
-9. **Дуусгах**: `pnpm verify` ногоон (CI мөн `pnpm build`).
-   Ажиллуулсан, ажиллуулаагүй шалгалтаа (review-ийг оруулаад) тайлагна. Commit хэрэглэгч хүсэхэд л.
+9. **Дуусгах**: [an-ticket-pre-push](.agents/skills/an-ticket-pre-push/SKILL.md)-ийн дагуу `pnpm verify` ногоон (CI мөн `pnpm build`).
+   Ажиллуулсан, ажиллуулаагүй шалгалтаа (review-ийг оруулаад) тайлагна. PR-ийг [an-ticket-pr](.agents/skills/an-ticket-pr/SKILL.md)-ээр;
+   merge зөвхөн тухайн PR-ийг хэрэглэгч зөвшөөрсний дараа.
 
 Skill-ийн чиглэл ([D-15](.clean/decisions.md)): хөгжүүлэлт `ecc:*`, review `ponytail` + `mattpocock-skills`,
 судалгаа `mattpocock-skills`, Swagger docs UI `ui-ux-pro-max`.
@@ -52,7 +53,9 @@ Skill-ийн чиглэл ([D-15](.clean/decisions.md)): хөгжүүлэлт `e
 |---|---|
 | Module, controller, guard, DTO | `ecc:nestjs-patterns`, `ecc:backend-patterns` |
 | Schema, migration, query | `ecc:prisma-patterns`, `ecc:database-migrations`, `ecc:postgres-patterns` |
-| Prisma 7 команд, query, transaction | `.agents/skills/an-ticket-prisma/SKILL.md` (энэ repo-ийн дүрэм, vendor `prisma-*` skill руу заана) |
+| Prisma 7 команд, migration, query, transaction | `.agents/skills/an-ticket-prisma/SKILL.md` (энэ repo-ийн дүрэм, vendor `prisma-*` skill руу заана) |
+| Commit, push, CI, PR, merge | `.agents/skills/an-ticket-pre-push/`, `.agents/skills/an-ticket-pr/` |
+| E2E: зэрэг хүсэлт, цаг, нөөцийн хугацаа, Verify.MN-ийн fake | `.agents/skills/an-ticket-e2e/SKILL.md` |
 | Суудал, лимитийн түгжээ, зэрэгцээ захиалга | `ecc:postgres-patterns`, `ecc:prisma-patterns` (transaction) |
 | Route, OpenAPI гэрээ | `ecc:api-design` |
 | Verify.MN төлбөр, callback, idempotency | `ecc:backend-patterns`, `ecc:security-review` |
@@ -72,20 +75,21 @@ Skill-ийн чиглэл ([D-15](.clean/decisions.md)): хөгжүүлэлт `e
 - **E2E өгөгдлийн сангаа арилгадаг**: `TEST_DATABASE_URL`-ийн нэр `_test`-ээр төгсөх ёстой.
 - **Schema өөрчилсөн бол migration**: e2e эхлэхдээ `schema.prisma` ба `prisma/migrations` зөрвөл унана.
 - **`src/generated/`** нь `pnpm prisma:generate`-ийн гаралт; гараар засахгүй, git-д орохгүй.
-- **Claude Code sandbox дотор**: Postgres-т зөвхөн TCP-ээр (`localhost`, URL-д хэрэглэгчийн нэртэй) холбогдоно.
-  `pnpm install` repo доторх `.vscode` хавтсанд бичиж чадахгүй тул `--config.virtual-store-dir="$TMPDIR/an-ticket-vstore"` нэмнэ.
+- **Claude Code sandbox дотор**: Postgres-т TCP-ээр л, push, CI log, `pnpm install` — [an-ticket-pre-push](.agents/skills/an-ticket-pre-push/SKILL.md).
+- **Төслийн skill** `.agents/skills/an-ticket-*`-д (git-д); `.claude/skills` нь түүн рүү заасан symlink тул Claude Code олно.
 
 ## Мэдлэг хаана хадгалагдах вэ
 
 Дээрээс доош: дээд давхарга хүчтэй, доод давхарга түр.
 
 1. **Механик шалгалт** (spectral, eslint, тест, `src/docs-links.spec.ts`): хэзээ ч зөрчиж болохгүй дүрэм.
-2. **`CLAUDE.md`, `.clean/`, `docs/`** (git-д, EVENT-*.md орно): кодын болон бизнесийн баталгаажсан дүрэм ба шийдвэр.
+2. **`CLAUDE.md`, `.clean/`, `docs/`, `.agents/skills/an-ticket-*`** (git-д): баталгаажсан дүрэм, шийдвэр, давтагддаг арга.
    **`knowledge/`** (git-д): гадны эх сурвалж ба ажлын түүх; дүрмийг [conventions](knowledge/wiki/conventions.md)-оос үз.
 3. **`.claude/napkin.md`** (gitignore-д, хувийн ноорог): шинэ сургамж эхлээд энд орно.
 
 Napkin-ий нэг сургамж хоёр дахь удаагаа хэрэг болвол дээш нь шилжүүл: механикаар барих боломжтой бол
-шалгалт нэм, үгүй бол энд нэг мөр нэм, дараа нь napkin-ээс устга. Энэ файл 100 мөрөөс хэтрэхгүй.
+шалгалт нэм, нэг ажлын алхам бол тохирох `an-ticket-*` skill-д, үгүй бол энд нэг мөр; дараа нь napkin-ээс устга.
+`AGENTS.md` нь энэ файлын symlink (Codex уншина): энийг засна. Энэ файл 100 мөрөөс хэтрэхгүй.
 
 ## Хэзээ ч бүү
 

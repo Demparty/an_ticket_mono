@@ -8,7 +8,9 @@ dist/
 .pnpm-store/
 src/generated/
 # Local Claude Code / agent state
-.claude/
+.claude/*
+# Project skills for Claude Code: a symlink to .agents/skills
+!.claude/skills
 # Playwright MCP browser snapshots
 .playwright-mcp/
 # Vendored agent skills (`npx skills add prisma/skills`, see skills-lock.json); project skills under

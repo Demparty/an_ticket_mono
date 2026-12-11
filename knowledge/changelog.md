@@ -5,6 +5,13 @@
 
 ## 2026-12-11
 
+### Агентын заавар (deepseek-harness-аас)
+
+- `.agents/skills/` шинэ төслийн skill: `an-ticket-pre-push` (verify, migration, push, CI log), `an-ticket-pr`
+  (PR бичих, CI хүлээх, зөвшөөрөлтэй merge), `an-ticket-e2e` (зэрэг хүсэлт, цаг, fake API). `an-ticket-prisma`-ийн
+  migration алхам бодит практикт (`migrate diff`) нийцэв. `.claude/skills` → `.agents/skills` symlink git-д.
+- `CLAUDE.md`: хуучирсан төлөвийн мөр хасагдаж, skill-үүд газрын зурагт орсон.
+
 ### Төлбөрийн хүснэгт (`p3-schema`)
 
 - `payment`: захиалга бүрт нэг Verify.MN нэхэмжлэх (`invoice_id` unique), дүн, төлөв (`pending`/`paid`/`mismatch`),
