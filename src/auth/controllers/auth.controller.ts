@@ -1,4 +1,6 @@
-import { Body, Controller, Get, HttpCode, Post } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Post, Req } from '@nestjs/common';
+import type { Request } from 'express';
+import { clientIp } from '../../platform/http/client-ip.js';
 import {
   CurrentPrincipal,
   Public,
@@ -25,9 +27,11 @@ export class AuthController {
   @Public()
   @Post('auth/login')
   @HttpCode(200)
-  async login(@Body() body: unknown) {
+  async login(@Body() body: unknown, @Req() request: Request) {
     const { email, password } = parseLogin(body);
-    return { data: await this.auth.login(email, password) };
+    return {
+      data: await this.auth.login(email, password, clientIp(request)),
+    };
   }
 
   @Public()
@@ -50,9 +54,15 @@ export class AuthController {
   async changePassword(
     @CurrentPrincipal() principal: Principal,
     @Body() body: unknown,
+    @Req() request: Request,
   ) {
     const { currentPassword, newPassword } = parsePasswordChange(body);
-    await this.auth.changePassword(principal, currentPassword, newPassword);
+    await this.auth.changePassword(
+      principal,
+      currentPassword,
+      newPassword,
+      clientIp(request),
+    );
   }
 
   @Get('me')

@@ -2,3 +2,7 @@ allowBuilds:
   '@prisma/engines': true
   prisma: true
   '@scarf/scarf': false
+# High advisories in transitive dependencies (pnpm audit); drop each once its parent ships the fix.
+overrides:
+  unzipper: '^0.12.4'
+  effect: '^3.22.1'

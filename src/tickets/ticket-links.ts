@@ -1,7 +1,6 @@
-import { Logger } from '@nestjs/common';
-import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
+import { createHmac, timingSafeEqual } from 'node:crypto';
+import { serverSecret } from '../platform/crypto/server-secret.js';
 
-const MIN_SECRET_LENGTH = 32;
 const DEV_WEB_URL = 'http://localhost:5173';
 // 16 bytes of ticket id + 16 bytes of HMAC, each 22 base64url characters.
 const PART_LENGTH = 22;
@@ -24,13 +23,7 @@ export class TicketLinks {
    */
   static fromEnv(env: NodeJS.ProcessEnv = process.env): TicketLinks {
     const production = env.NODE_ENV === 'production';
-    const rawSecret = env.TICKET_TOKEN_SECRET?.trim();
-    if (!rawSecret && production)
-      throw new Error('TICKET_TOKEN_SECRET is required in production');
-    if (rawSecret && rawSecret.length < MIN_SECRET_LENGTH)
-      throw new Error(
-        `TICKET_TOKEN_SECRET must be at least ${String(MIN_SECRET_LENGTH)} characters`,
-      );
+    const secret = serverSecret(env);
     const rawUrl = env.PUBLIC_WEB_URL?.trim();
     if (!rawUrl && production)
       throw new Error('PUBLIC_WEB_URL is required in production');
@@ -42,15 +35,7 @@ export class TicketLinks {
       );
     if (production && !webUrl.startsWith('https://'))
       throw new Error('PUBLIC_WEB_URL must be https in production');
-    // A staging host without NODE_ENV=production lands here too: say so, its links die on restart.
-    if (!rawSecret)
-      new Logger(TicketLinks.name).warn(
-        'TICKET_TOKEN_SECRET is not set; ticket links are random per process',
-      );
-    return new TicketLinks(
-      rawSecret ? Buffer.from(rawSecret) : randomBytes(MIN_SECRET_LENGTH),
-      webUrl,
-    );
+    return new TicketLinks(secret, webUrl);
   }
 
   token(ticketId: string): string {

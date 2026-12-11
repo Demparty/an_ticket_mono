@@ -16,11 +16,11 @@ export class AuthService {
   ) {}
 
   /** Unknown email, wrong password and disabled staff all answer the same 401, so no account is revealed. */
-  async login(email: string, password: string): Promise<TokenPair> {
-    await this.throttle.check(email);
+  async login(email: string, password: string, ip: string): Promise<TokenPair> {
+    await this.throttle.check(email, ip);
     const staff = await this.prisma.staff.findUnique({ where: { email } });
     const matches = await verifyPassword(password, staff?.passwordHash ?? null);
-    if (!matches) await this.throttle.recordFailure(email);
+    if (!matches) await this.throttle.recordFailure(email, ip);
     if (!matches || !staff || staff.disabledAt)
       throw new Problem(401, 'invalid_credentials');
     await this.throttle.clear(email);
@@ -32,13 +32,14 @@ export class AuthService {
     principal: Principal,
     currentPassword: string,
     newPassword: string,
+    ip: string,
   ): Promise<void> {
     const staff = await this.prisma.staff.findUniqueOrThrow({
       where: { id: principal.staffId },
     });
-    await this.throttle.check(staff.email);
+    await this.throttle.check(staff.email, ip);
     if (!(await verifyPassword(currentPassword, staff.passwordHash))) {
-      await this.throttle.recordFailure(staff.email);
+      await this.throttle.recordFailure(staff.email, ip);
       throw Problem.field('currentPassword', 'incorrect');
     }
     if (newPassword === currentPassword)

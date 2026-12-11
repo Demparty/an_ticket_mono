@@ -145,6 +145,12 @@
       "title": "report.xlsx: ижил шүүлтүүртэй дөрвөн sheet (D-38, D-40)",
       "done_when": "e2e: Excel-ийн нийлбэр report-ийн хураангуйтай таарна; шалгагч 403; татсан нь логт",
       "passes": true
+    },
+    {
+      "id": "sec-hardening",
+      "title": "Аюулгүй байдлын шийдвэрүүд (D-42): нэвтрэлтийн IP хязгаар, хаягийн нөөцийн дээд хэмжээ, ip_key HMAC, тулгалтын error log, audit override",
+      "done_when": "e2e: нэг хаяг 20 алдаад 429; нэг /64-ийн нөөц buyerLimit-ээс хэтрэхэд 429, төлөгдсөн нь тоологдохгүй; pnpm audit --audit-level high ногоон, CI-д; pnpm verify ногоон",
+      "passes": true
     }
   ]
 }

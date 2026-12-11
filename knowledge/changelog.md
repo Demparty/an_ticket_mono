@@ -5,6 +5,13 @@
 
 ## 2026-12-11
 
+### Аюулгүй байдлын шийдвэрүүд (D-42, `sec-hardening`)
+
+- Нэвтрэлт: нэг хаяг бүх и-мэйлээр 15 минутад 20 алдвал `429`. Захиалга: нэг хаяг (IPv6 /64)-ийн EVENT дэх хүчинтэй
+  нөөц `buyerLimit`-ээс хэтрэхгүй (`429`). IP-г HMAC-аар хадгална (`TICKET_TOKEN_SECRET`). Тулгалт шаардсан төлбөр
+  `error` log `reconciliation_needed:`. `unzipper`, `effect` override; CI-д `pnpm audit --audit-level high`.
+  README-д proxy-ийн хязгаарын жишээ. Deploy: migration `20261211090000_address_keys` (`login_failure` хоосолно), env шинэ байхгүй.
+
 ### Ledger cleanup
 
 - Модулийн импортын чиглэлийг ESLint барина (L1). Текстэн талбарт NUL `422 invalid_format` (өмнө нь `500`).

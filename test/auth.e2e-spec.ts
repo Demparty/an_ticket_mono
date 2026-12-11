@@ -107,6 +107,7 @@ describe('sign-in (D-17)', () => {
     await prisma.loginFailure.createMany({
       data: minutesAgo.map((m) => ({
         emailKey: createHash('sha256').update(staff.email).digest('hex'),
+        ipKey: 'f'.repeat(64),
         failedAt: new Date(Date.now() - m * 60_000),
       })),
     });
@@ -116,6 +117,21 @@ describe('sign-in (D-17)', () => {
       .send({ email: staff.email, password: TEST_PASSWORD });
     expect(res.status).toBe(429);
     expect(Number(res.header['retry-after'])).toBeGreaterThan(14 * 60);
+  });
+
+  it('pauses an address after 20 failures across emails, whatever email it tries next (D-42)', async () => {
+    for (let i = 0; i < 20; i++) await fail(`guess${String(i)}@an.test`);
+    const staff = await createStaff(prisma, 'admin');
+    const res = await request(server)
+      .post('/v1/auth/login')
+      .send({ email: staff.email, password: TEST_PASSWORD });
+    expect(res.status).toBe(429);
+    expect(Number(res.header['retry-after'])).toBeGreaterThan(14 * 60);
+    expect(
+      (await prisma.loginFailure.findMany()).every((row) =>
+        /^[0-9a-f]{64}$/.test(row.ipKey),
+      ),
+    ).toBe(true);
   });
 
   it('answers a malformed email like any wrong one', async () => {
