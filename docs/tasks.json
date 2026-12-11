@@ -1,42 +1,36 @@
 {
   "about": "Олон session үргэлжлэх ажлын дараалал. Session бүр passes=false эхний ажлыг авна; done_when биелж, pnpm verify ногоон болсны дараа л passes=true болгоно. Мөрийг нэгтгэх, дахин бичих, устгахгүй; үе бүтэн дуусахад roadmap-д ✅ тавиад жагсаалтыг хоослоно.",
-  "feature": "1-р үе: Суурь, эрх, EVENT — backend (EVENT-PLAN.md «Хэрэгжүүлэх дараалал»)",
+  "feature": "2-р үе: Захиалга — backend (EVENT-PLAN.md «Хэрэгжүүлэх дараалал»; D-19 утсаар таних, D-20 15 минутын нөөц)",
   "tasks": [
     {
-      "id": "p1-scaffold",
-      "title": "NestJS backend scaffold (an_erp_backend-ийн бүтцээр): Prisma, Vitest unit+e2e, oxlint, prettier, Spectral; pnpm verify, build; .env.example; CI; CORS frontend origin-оор",
-      "done_when": "pnpm verify typecheck, lint, API lint, unit, e2e-ийг ажиллуулна; CI PostgreSQL service дээр verify ба build ногоон; /v1/health ажиллана; .clean/context.json detect_stack-аар шалгагдсан",
-      "passes": true
+      "id": "p2-openapi",
+      "title": "OpenAPI гэрээ: нийтийн захиалга үүсгэх (овог, нэр, и-мэйл, утас, тоо) ба хувийн холбоосоор захиалгын төлөв харах; нийтийн EVENT-ийн мэдээлэл (нэр, цаг, үнэ, сул суудал, лимит)",
+      "done_when": "openapi.yaml-д route, schema, алдааны код (sales_closed, sold_out, buyer_limit_reached г.м.) x-permission: null-тай; spectral ногоон; frontend-д мэдэгдсэн",
+      "passes": false
     },
     {
-      "id": "p1-docs",
-      "title": "Swagger docs сайт /api/docs (an_erp_backend-ийн src/docs загвараар): openapi.yaml-ийг харуулна, бүлгээр татах, docs/README.md-ийн guide, API_DOCS тугаар production-д унтраастай",
-      "done_when": "e2e: /api/docs хуудас, /api/docs-json гэрээ, бүлгийн татах файл, guide жагсаалт ажиллана; API_DOCS unit тест; pnpm verify ногоон",
-      "passes": true
+      "id": "p2-schema",
+      "title": "`order` хүснэгт: EVENT, овог, нэр, и-мэйл, хэвшүүлсэн утас, тоо, нэгж үнэ, нийт дүн, төлөв (reserved/paid/expired), нөөц дуусах цаг, хувийн token-ий hash",
+      "done_when": "migration + CHECK (тоо ≥ 1, дүн = тоо × үнэ, утас 8 орон); (event_id, phone) ба (event_id, status) index; test/schema.e2e-spec.ts дүрэм бүрийг шалгана",
+      "passes": false
     },
     {
-      "id": "p1-schema",
-      "title": "Prisma schema ба эхний migration (1-р үеийн хүснэгт, D-16): event, staff, event_assignment, хүний дээд тооны өөрчлөлтийн түүх",
-      "done_when": "CHECK constraint: хаах цаг > нээх цаг, 1 ≤ хүний дээд тоо ≤ багтаамж (багтаамжийг 1-ээс доошгүй байлгана), үнэ > 0, нэр/байршил хоосон биш, ажилтны и-мэйл жижиг үсгээр ба давтагдашгүй; үүрэг enum (admin, checker); e2e буруу мөрийг DB татгалзахыг шалгана; migrate deploy хоосон DB дээр ажиллана",
-      "passes": true
+      "id": "p2-order",
+      "title": "Захиалга үүсгэх (§2): цонх нээлттэй үед л; утсыг хэвшүүлэх; EVENT мөрийг түгжээд хүний лимит (төлсөн + хүчинтэй нөөц) ба сул суудлыг шалгаж бүхэлд нь нөөцлөх; дүнг серверт тооцох",
+      "done_when": "e2e: лимит 20 үед 12+8 зөвшөөрч 12+9 татгалзана, 5 үед 5 зөвшөөрч 6 татгалзана; +976, зайтай утас нэг хүнд тоологдоно; хаах цаг ба түүнээс хойш 422/409; сүүлийн суудлыг зэрэг захиалахад багтаамж хэтрэхгүй (зэрэгцээ хүсэлт); хуучин үнэтэй захиалга үнэ өөрчлөгдөхөд хэвээр",
+      "passes": false
     },
     {
-      "id": "p1-openapi",
-      "title": "OpenAPI 3.1 гэрээ: auth, staff, event, assignment route-ууд, x-permission, Монгол description; Spectral lint",
-      "done_when": "pnpm lint:api ногоон; operation бүр x-permission-тэй; захиалга, төлбөр, тасалбар, scan, report route-ууд placeholder биш, зөвхөн 1-р үеийн route бий",
-      "passes": true
+      "id": "p2-status",
+      "title": "Хувийн холбоосоор захиалгын төлөв, дуусах цаг харах; token-ийг зөвхөн hash-аар хадгална",
+      "done_when": "e2e: зөв token захиалгаа харна, буруу token 404, өөр захиалгын мэдээлэл харагдахгүй; token log-д бичигдэхгүй",
+      "passes": false
     },
     {
-      "id": "p1-auth",
-      "title": "Ажилтны нэвтрэлт (D-17): и-мэйл, нууц үг (argon2id), 15 минутын JWT + эргэлддэг refresh token, гарах, нууц үг солих; админ ажилтан үүсгэх, идэвхгүй болгох; эхний админ seed-ээр",
-      "done_when": "e2e: нэвтрэх (том жижиг үсэг ялгахгүй), буруу нууц үг, үл мэдэгдэх и-мэйл, идэвхгүй ажилтан бүгд ижил 401; 15 минутад 5 алдаа бол 429 Retry-After-тай; refresh token эргэлдэж, ашигласныг дахин илгээвэл session бүхэлдээ цуцлагдана; гарах, нууц үг солиход (бусад session хаагдана) ажиллана; админ ажилтан үүсгэх (409 duplicate), идэвхгүй болгох (session хаагдана), өөрийгөө идэвхгүй болгох/бууруулахыг 409 own_account; шалгагч /staff route бүрт 403; эхний админ seed-ээр",
-      "passes": true
-    },
-    {
-      "id": "p1-event",
-      "title": "EVENT CRUD: огноо/цаг, байршил, багтаамж, захиалга нээх/хаах цаг, үнэ (анхдагч 100,000 ₮), хүний дээд тоо (анхдагч 20)",
-      "done_when": "e2e: хаах цаг нээх цагаас хойш, EVENT эхлэхээс хойш биш (D-18; migration-аар DB CHECK нэмнэ); Улаанбаатарын цагаар хадгалж буцаана; хүний дээд тоо 1-ээс багтаамж хүртэлх бүхэл тоо биш бол 422, багтаамжийг хүний дээд тооноос доош бууруулахыг татгалзах; хүний дээд тоог өөрчлөх бүрт хэн, хэзээ, хуучин ба шинэ утга нэг transaction-д бүртгэгдэж, админд харагдана (§8.8); шалгагч томилогдоогүй EVENT-д 404, админы route-д 403; authorization matrix тест x-permission-тэй operation бүрт мөртэй",
-      "passes": true
+      "id": "p2-expiry",
+      "title": "15 минутын нөөц (D-20): хугацаа дууссан нөөц суудал, лимитэд тоологдохгүй; багтаамжийг борлуулсан + хүчинтэй нөөцөөс доош бууруулахгүй (p1-event-ээс)",
+      "done_when": "e2e: хугацаа дууссан нөөцийн суудал ба лимит дахин захиалагдана; багтаамж бууруулахад 422; reserved→expired шилжилт 3-р үед Verify.MN-тэй хамт (§7)",
+      "passes": false
     }
   ]
 }
