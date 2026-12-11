@@ -1,0 +1,35 @@
+# Lints openapi/openapi.yaml (pnpm lint:api, part of pnpm verify).
+extends: ['spectral:oas']
+rules:
+  # No public contact to publish.
+  info-contact: off
+  # Every operation has a summary; descriptions are written where the summary is not enough.
+  operation-description: off
+  # Every operation says who may call it: a role list (admin, checker), or null for public routes.
+  x-permission-declared:
+    description: Every operation says which role it needs (x-permission, null for public).
+    message: "{{path}}: add x-permission (a list of roles, or null for a public route)."
+    severity: error
+    given: "$.paths[*][get,put,post,patch,delete]"
+    then:
+      field: x-permission
+      function: defined
+  # Every field and parameter says what it means; the frontend repo builds against this file.
+  property-description:
+    description: Every schema property has a description.
+    message: "{{path}}: add a Mongolian description saying what the field means (units, format, null meaning)."
+    severity: error
+    resolved: false
+    given: "$..properties[*]"
+    then:
+      field: description
+      function: truthy
+  parameter-description:
+    description: Every parameter has a description.
+    message: "{{path}}: add a Mongolian description saying what the parameter filters or selects."
+    severity: error
+    resolved: false
+    given: "$..parameters[?(@ && @.name)]"
+    then:
+      field: description
+      function: truthy

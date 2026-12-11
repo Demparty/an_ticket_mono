@@ -1,0 +1,130 @@
+# The contract between this backend and the frontend repo. Change it before the code (CLAUDE.md).
+openapi: 3.1.0
+info:
+  title: AN EVENT ticket API
+  version: 0.1.0
+  description: |
+    Шинэ жилийн EVENT-ийн тасалбарын системийн REST API. Хүсэлт бүр `/v1`-ээр эхэлнэ.
+
+    ## Эрх
+
+    Үйлдэл бүрийн `x-permission` нь дуудах эрхтэй үүргийг заана: `[admin]`, `[admin, checker]`
+    гэх мэт жагсаалт, эсвэл нэвтрэлтгүй нийтийн үйлдэл бол `null`.
+
+    ## Алдаа
+
+    Алдаа бүр RFC 9457 `application/problem+json`: `code` тогтмол түлхүүр, `title` Монгол
+    гарчиг, `errors[]` талбар бүрийн `code` болон Монгол `message`. Frontend `code`-оор салбарлана.
+
+    ## Хүсэлтийн дугаар
+
+    Хариу бүр `X-Request-Id` header-тэй; алдааны `requestId` түүнтэй ижил. Frontend өөрийн
+    дугаарыг (`[A-Za-z0-9_-]`, 128 хүртэл тэмдэгт) илгээвэл тэр нь хадгалагдана.
+servers:
+  - url: /v1
+tags:
+  - name: Платформ
+    description: Үйлчилгээний төлөв, хувилбар.
+paths:
+  /health:
+    get:
+      tags: [Платформ]
+      operationId: getHealth
+      summary: Үйлчилгээ ба өгөгдлийн сан ажиллаж буй эсэх
+      x-permission: null
+      responses:
+        '200':
+          description: Үйлчилгээ ажиллаж байна.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    description: Төлвийн мэдээлэл.
+                    type: object
+                    required: [status]
+                    properties:
+                      status:
+                        description: Үргэлж `ok`.
+                        type: string
+                        const: ok
+        '503':
+          $ref: '#/components/responses/Problem'
+  /version:
+    get:
+      tags: [Платформ]
+      operationId: getVersion
+      summary: Ажиллаж буй хувилбар
+      x-permission: null
+      responses:
+        '200':
+          description: Хувилбар ба commit.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    description: Хувилбарын мэдээлэл.
+                    type: object
+                    required: [version, commit]
+                    properties:
+                      version:
+                        description: package.json дахь хувилбар.
+                        type: string
+                      commit:
+                        description: Deploy хийсэн commit SHA; тохируулаагүй бол null.
+                        type: [string, 'null']
+components:
+  responses:
+    Problem:
+      description: RFC 9457 алдаа.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+  schemas:
+    Problem:
+      type: object
+      required: [type, title, status, code, detail, requestId, errors]
+      properties:
+        type:
+          description: '`/errors/<code>` хэлбэрийн URI.'
+          type: string
+        title:
+          description: Алдааны Монгол гарчиг.
+          type: string
+        status:
+          description: HTTP статус.
+          type: integer
+        code:
+          description: Тогтмол алдааны түлхүүр (`not_found`, `validation_failed` гэх мэт).
+          type: string
+        detail:
+          description: Тухайн тохиолдлын Монгол тайлбар; байхгүй бол null.
+          type: [string, 'null']
+        requestId:
+          description: Хариуны `X-Request-Id`.
+          type: [string, 'null']
+        errors:
+          description: Талбар тус бүрийн алдаа.
+          type: array
+          items:
+            type: object
+            required: [field, code, message]
+            properties:
+              field:
+                description: Хүсэлтийн талбарын нэр.
+                type: string
+              code:
+                description: Талбарын алдааны тогтмол түлхүүр.
+                type: string
+              params:
+                description: Мессежид орсон утгууд (жишээ нь `max`).
+                type: object
+              message:
+                description: Монгол мессеж.
+                type: string

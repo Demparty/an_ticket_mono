@@ -1,0 +1,29 @@
+import { corsOrigins, listenPort } from './app.setup.js';
+
+/**
+ * Every environment rule, checked once before any module is built, so a bad deploy names all its
+ * mistakes in one error instead of one per restart. Each rule stays with the code that reads the
+ * variable; this only runs them all.
+ */
+const ENV_RULES: ((env: NodeJS.ProcessEnv) => unknown)[] = [
+  (env) => {
+    if (!env.DATABASE_URL) throw new Error('DATABASE_URL is required');
+  },
+  listenPort,
+  corsOrigins,
+];
+
+/** ConfigModule's validate hook: returns the environment unchanged, or throws every broken rule at once. */
+export function validateEnv(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+  const problems: string[] = [];
+  for (const rule of ENV_RULES) {
+    try {
+      rule(env);
+    } catch (error) {
+      problems.push(error instanceof Error ? error.message : String(error));
+    }
+  }
+  if (problems.length > 0)
+    throw new Error(`Invalid environment:\n- ${problems.join('\n- ')}`);
+  return env;
+}

@@ -5,8 +5,8 @@
     {
       "id": "p1-scaffold",
       "title": "NestJS backend scaffold (an_erp_backend-ийн бүтцээр): Prisma, Vitest unit+e2e, oxlint, prettier, Spectral; pnpm verify, build; .env.example; CI; CORS frontend origin-оор",
-      "done_when": "pnpm verify typecheck, lint, API lint, unit, e2e-ийг ажиллуулна; CI PostgreSQL service дээр verify ба build ногоон; /v1/health ажиллана; .clean/context.json detect_stack-аар үүссэн",
-      "passes": false
+      "done_when": "pnpm verify typecheck, lint, API lint, unit, e2e-ийг ажиллуулна; CI PostgreSQL service дээр verify ба build ногоон; /v1/health ажиллана; .clean/context.json detect_stack-аар шалгагдсан",
+      "passes": true
     },
     {
       "id": "p1-schema",
