@@ -6,7 +6,7 @@
       "id": "p2-openapi",
       "title": "OpenAPI гэрээ: нийтийн захиалга үүсгэх (овог, нэр, и-мэйл, утас, тоо) ба хувийн холбоосоор захиалгын төлөв харах; нийтийн EVENT-ийн мэдээлэл (нэр, цаг, үнэ, сул суудал, лимит)",
       "done_when": "openapi.yaml-д route, schema, алдааны код (sales_closed, sold_out, buyer_limit_reached г.м.) x-permission: null-тай; spectral ногоон; frontend-д мэдэгдсэн",
-      "passes": false
+      "passes": true
     },
     {
       "id": "p2-schema",
@@ -36,7 +36,7 @@
       "id": "p3-openapi",
       "title": "OpenAPI гэрээ: POST /public/orders/{token}/payment (нэхэмжлэх үүсгэх эсвэл буцаах: QR текст, зураг, банкны холбоос, дуусах цаг), Verify.MN callback route, Order-т төлбөрийн төлөв",
       "done_when": "openapi.yaml-д route, schema, алдааны код; spectral ногоон; frontend-д мэдэгдсэн",
-      "passes": false
+      "passes": true
     },
     {
       "id": "p3-schema",
@@ -72,7 +72,7 @@
       "id": "p4-openapi",
       "title": "OpenAPI гэрээ: захиалгын хуудсанд тасалбарууд (дугаар, QR текст, нэр), зочны тасалбарын хуудас `GET /public/tickets/{token}`, нэр оноох `PUT /public/orders/{token}/tickets/{ticketId}/name`",
       "done_when": "openapi.yaml-д route, schema, алдааны код x-permission: null-тай; spectral ногоон; frontend-д мэдэгдсэн",
-      "passes": false
+      "passes": true
     },
     {
       "id": "p4-schema",
@@ -108,7 +108,7 @@
       "id": "p5-openapi",
       "title": "Үүдний шалгалтын гэрээ: POST /events/{eventId}/check-ins, CheckIn хариу (D-36, D-37); frontend-д мэдэгдэх",
       "done_when": "openapi.yaml-д route, schema, жишээ; Spectral ногоон; frontend-д мэдэгдсэн",
-      "passes": false
+      "passes": true
     },
     {
       "id": "p5-schema",
@@ -126,7 +126,7 @@
       "id": "p6-openapi",
       "title": "Тайлангийн гэрээ: report, orders, tickets, report.xlsx (D-38); frontend-д мэдэгдэх",
       "done_when": "openapi.yaml-д route, schema; Spectral ногоон; frontend-д мэдэгдсэн",
-      "passes": false
+      "passes": true
     },
     {
       "id": "p6-schema",
