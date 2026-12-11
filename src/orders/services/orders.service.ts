@@ -7,6 +7,7 @@ import { Problem } from '../../platform/problems/problem.js';
 import { ulaanbaatarIso } from '../../platform/time/ulaanbaatar.js';
 import type { OrderInput } from '../dto/order.dto.js';
 import { lockEvent } from '../../events/services/events.service.js';
+import { TicketsService } from '../../tickets/services/tickets.service.js';
 import { seatHolding } from '../../events/services/seats.js';
 import {
   checkHold,
@@ -52,7 +53,10 @@ function orderView(order: Order & { event: Event }) {
 /** Buyers holding seats (§2) and reading their order through its private link. */
 @Injectable()
 export class OrdersService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly tickets: TicketsService,
+  ) {}
 
   /**
    * Holds the whole quantity for 15 minutes or nothing. The EVENT row is locked so concurrent orders count each
@@ -100,7 +104,8 @@ export class OrdersService {
   /**
    * Sells a paid order inside the payment's transaction (§7): a running hold already owns its seats; a lapsed
    * one gets them only if seats and the buyer's limit still allow (D-26); `checkBuyerLimit: false` asks for
-   * seats only (D-30). False → not sold, the order is left as it is.
+   * seats only (D-30). Sold → its tickets are issued in the same transaction (D-33). False → not sold, the
+   * order is left as it is.
    */
   async markPaid(
     tx: Prisma.TransactionClient,
@@ -138,7 +143,10 @@ export class OrdersService {
       where: { id: orderId, status: { in: ['reserved', 'expired'] } },
       data: { status: 'paid' },
     });
-    return sold.count === 1;
+    if (sold.count !== 1) return false;
+    // Still under the EVENT lock, in the paying transaction (D-33).
+    await this.tickets.issue(tx, order);
+    return true;
   }
 
   /** Reserved orders whose hold ran out, for the expiry job (§7): a page by id, after `afterId` when given. */

@@ -175,6 +175,12 @@ describe('reconciliation (p3-reconcile)', () => {
       order: 'paid',
       payment: 'issued_manually',
     });
+    // Sold through markPaid, so tickets are issued; numbering starts at 1 (the seeded paid order has none).
+    expect(
+      (await prisma.ticket.findMany({ where: { orderId } })).map(
+        (t) => t.number,
+      ),
+    ).toEqual([1, 2, 3]);
   });
 
   it('answers 409 sold_out when the seats are gone, and keeps the mismatch open', async () => {
