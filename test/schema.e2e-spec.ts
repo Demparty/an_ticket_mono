@@ -268,3 +268,96 @@ describe('payment rules (p3-schema)', () => {
     ).rejects.toThrow(/Foreign key|payment_order_id_fkey/);
   });
 });
+
+describe('ticket rules (p4-schema)', () => {
+  let app: TestApp;
+  let prisma: PrismaService;
+  let eventId: string;
+  let orderId: string;
+
+  const newOrder = (forEvent: string, seed: string) =>
+    prisma.order.create({
+      data: {
+        eventId: forEvent,
+        lastName: 'Бат',
+        firstName: 'Дорж',
+        email: 'bat@example.mn',
+        phone: '99112233',
+        quantity: 2,
+        unitPrice: 100_000,
+        amount: 200_000,
+        status: 'paid',
+        expiresAt: new Date('2026-12-20T00:15:00Z'),
+        tokenHash: createHash('sha256').update(seed).digest('hex'),
+        ipKey: createHash('sha256').update('127.0.0.1').digest('hex'),
+      },
+    });
+
+  beforeAll(async () => {
+    app = await createTestApp();
+    prisma = app.get(PrismaService);
+  });
+  beforeEach(async () => {
+    await resetDatabase(prisma);
+    eventId = (await prisma.event.create({ data: event })).id;
+    orderId = (await newOrder(eventId, 'a')).id;
+  });
+  afterAll(() => app.close());
+
+  it('stores numbered tickets with and without an attendee', async () => {
+    await prisma.ticket.createMany({
+      data: [
+        { orderId, eventId, number: 1 },
+        { orderId, eventId, number: 2, attendeeName: 'Сараа' },
+      ],
+    });
+    expect(await prisma.ticket.count()).toBe(2);
+  });
+
+  it.each([
+    ['ticket_number_positive', { number: 0 }],
+    ['ticket_attendee_name_present', { attendeeName: '' }],
+    ['ticket_attendee_name_present', { attendeeName: ' Сараа' }],
+    ['ticket_attendee_name_present', { attendeeName: 'Сараа\t' }],
+    ['ticket_attendee_name_present', { attendeeName: '\n' }],
+    ['ticket_attendee_name_present', { attendeeName: 'x'.repeat(101) }],
+  ])('refuses a ticket that breaks %s', async (constraint, change) => {
+    await expect(
+      prisma.ticket.create({
+        data: { orderId, eventId, number: 1, ...change },
+      }),
+    ).rejects.toThrow(constraint);
+  });
+
+  it('refuses a repeated number in one EVENT, but not across EVENTs', async () => {
+    await prisma.ticket.create({ data: { orderId, eventId, number: 1 } });
+    await expect(
+      prisma.ticket.create({ data: { orderId, eventId, number: 1 } }),
+    ).rejects.toThrow(/Unique constraint|event_id/);
+    const other = (await prisma.event.create({ data: event })).id;
+    const otherOrder = (await newOrder(other, 'b')).id;
+    await prisma.ticket.create({
+      data: { orderId: otherOrder, eventId: other, number: 1 },
+    });
+  });
+
+  it('refuses a ticket without its order, in another EVENT than its order, and keeps the order', async () => {
+    await expect(
+      prisma.ticket.create({
+        data: {
+          orderId: '00000000-0000-7000-8000-000000000000',
+          eventId,
+          number: 1,
+        },
+      }),
+    ).rejects.toThrow(/Foreign key|ticket_order_id_event_id_fkey/);
+    const other = (await prisma.event.create({ data: event })).id;
+    await expect(
+      prisma.ticket.create({ data: { orderId, eventId: other, number: 1 } }),
+    ).rejects.toThrow(/Foreign key|ticket_order_id_event_id_fkey/);
+    await prisma.ticket.create({ data: { orderId, eventId, number: 1 } });
+    await expect(
+      prisma.order.delete({ where: { id: orderId } }),
+    ).rejects.toThrow(/Foreign key|fkey/);
+  });
+});

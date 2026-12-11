@@ -78,7 +78,7 @@
       "id": "p4-schema",
       "title": "`ticket` хүснэгт (D-33…D-35): захиалга, EVENT, EVENT доторх дугаар (unique), оролцогчийн нэр; CHECK-ууд",
       "done_when": "migration; e2e: давхар дугаар, хоосон нэр, захиалгагүй тасалбар DB-д татгалзагдана",
-      "passes": false
+      "passes": true
     },
     {
       "id": "p4-issue",
