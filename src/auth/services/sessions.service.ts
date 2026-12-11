@@ -31,9 +31,21 @@ export class SessionsService {
     private readonly tokens: AccessTokens,
   ) {}
 
-  /** Opens a session for a staff member who just proved their password. */
+  /**
+   * Opens a session for a staff member who just proved their password, and drops their dead ones (revoked or
+   * past the hard end) with their refresh tokens: a token of a dead session is refused either way.
+   */
   async start(staffId: string): Promise<TokenPair> {
     return this.prisma.$transaction(async (tx) => {
+      await tx.staffSession.deleteMany({
+        where: {
+          staffId,
+          OR: [
+            { revokedAt: { not: null } },
+            { absoluteExpiresAt: { lte: new Date() } },
+          ],
+        },
+      });
       const session = await tx.staffSession.create({
         data: {
           staffId,

@@ -224,6 +224,8 @@ describe('holding seats (§2, D-19, D-20)', () => {
     [{ email: 'no-at' }, 'email', 'invalid_format'],
     [{ quantity: 0 }, 'quantity', 'out_of_range'],
     [{ firstName: ' ' }, 'firstName', 'required'],
+    // NUL would be a 500 from PostgreSQL; every text field refuses it up front.
+    [{ lastName: 'Б\u0000ат' }, 'lastName', 'invalid_format'],
   ])('refuses %j', async (change, field, code) => {
     const event = await openEvent();
     const res = await order(event.id, { ...buyer, quantity: 1, ...change });

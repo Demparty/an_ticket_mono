@@ -5,6 +5,12 @@
 
 ## 2026-12-11
 
+### Ledger cleanup
+
+- Модулийн импортын чиглэлийг ESLint барина (L1). Текстэн талбарт NUL `422 invalid_format` (өмнө нь `500`).
+  `PATCH /staff/{id}`: сүүлийн идэвхтэй админыг `409 last_admin`. Нэвтрэх үед тухайн ажилтны үхсэн session устгагдана.
+  Migration, env байхгүй.
+
 ### Frontend-д гэрээ мэдэгдсэн (`p2`…`p6-openapi`)
 
 - 2–6-р үеийн route, `Referrer-Policy: no-referrer`, check-in-ийн `scanId`, тайлангийн шүүлтүүрийн утга, `422

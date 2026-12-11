@@ -2,6 +2,47 @@ import js from '@eslint/js';
 import { defineConfig, globalIgnores } from 'eslint/config';
 import tseslint from 'typescript-eslint';
 
+/**
+ * The import direction of .clean/architecture.md (L1): each module may name only these others. src/generated/
+ * (Prisma) is open to all. A new module or edge changes this table and architecture.md together.
+ */
+const MODULE_DEPENDENCIES = {
+  platform: [],
+  auth: ['platform'],
+  events: ['platform', 'auth'],
+  tickets: ['platform', 'events'],
+  orders: ['platform', 'events', 'tickets'],
+  payments: ['platform', 'orders'],
+  reports: ['platform', 'tickets'],
+  docs: ['platform'],
+  health: ['platform'],
+};
+const MODULES = Object.keys(MODULE_DEPENDENCIES);
+
+const importDirection = Object.entries(MODULE_DEPENDENCIES).map(
+  ([module, allowed]) => {
+    const forbidden = MODULES.filter(
+      (other) => other !== module && !allowed.includes(other),
+    );
+    return {
+      files: [`src/${module}/**/*.ts`],
+      rules: {
+        'no-restricted-imports': [
+          'error',
+          {
+            patterns: [
+              {
+                regex: `^(\\./)?(\\.\\./)+(${forbidden.join('|')})(/|$)`,
+                message: `${module} may import only ${allowed.join(', ') || 'no other module'} (.clean/architecture.md).`,
+              },
+            ],
+          },
+        ],
+      },
+    };
+  },
+);
+
 export default defineConfig(
   // .claude/ holds agent worktrees: whole copies of the repo that are not this checkout's code.
   globalIgnores(['**/dist/', '**/coverage/', 'src/generated/', '.claude/']),
@@ -33,4 +74,5 @@ export default defineConfig(
       ],
     },
   },
+  ...importDirection,
 );

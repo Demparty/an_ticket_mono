@@ -168,6 +168,35 @@ describe('sessions', () => {
     expect((await refresh(tokens.refreshToken)).status).toBe(401);
   });
 
+  it('drops dead sessions at the next sign-in and keeps live ones', async () => {
+    const staff = await createStaff(prisma, 'checker');
+    const ended = await signIn(server, 'checker@an.test');
+    await request(server)
+      .post('/v1/auth/logout')
+      .set('Authorization', `Bearer ${ended.accessToken}`)
+      .expect(204);
+    // This sign-in already drops the logged-out session.
+    const live = await signIn(server, 'checker@an.test');
+    const sessions = () =>
+      prisma.staffSession.count({ where: { staffId: staff.id } });
+    expect(await sessions()).toBe(1);
+    const dead = await prisma.staffSession.create({
+      data: {
+        staffId: staff.id,
+        absoluteExpiresAt: new Date(Date.now() - 1000),
+      },
+    });
+
+    const next = await signIn(server, 'checker@an.test');
+    expect(
+      await prisma.staffSession.findUnique({ where: { id: dead.id } }),
+    ).toBeNull();
+    expect(await sessions()).toBe(2);
+    expect((await me(live.accessToken)).status).toBe(200);
+    expect((await refresh(ended.refreshToken)).status).toBe(401);
+    expect((await me(next.accessToken)).status).toBe(200);
+  });
+
   it('refuses requests without a valid bearer token', async () => {
     for (const header of [undefined, 'Bearer nonsense', 'Basic abc']) {
       const req = request(server).get('/v1/me');
