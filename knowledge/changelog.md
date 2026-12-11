@@ -5,6 +5,13 @@
 
 ## 2026-12-11
 
+### Тасалбарын хуудас ба зочны холбоос (`p4-view`)
+
+- `GET /public/orders/{token}`-ийн `tickets`: paid үед тасалбар бүрийн дугаар (`0001`…), QR текст
+  (`<PUBLIC_WEB_URL>/t/<token>`), нэр. `GET /public/tickets/{token}`: зөвхөн тэр нэг тасалбар ба EVENT.
+- Token = тасалбарын id + HMAC (`TicketLinks`, D-35); DB-д хадгалахгүй, хуурамч эсвэл өөрчилсөн token `404`.
+- Шинэ env: `TICKET_TOKEN_SECRET` (≥ 32 тэмдэгт), `PUBLIC_WEB_URL` (https); хоёулаа production-д заавал.
+
 ### Тасалбар олгох (`p4-issue`)
 
 - `src/tickets/`: `TicketsService.issue` захиалгын суудал бүрт EVENT доторх дараагийн дугаартай тасалбар үүсгэнэ.

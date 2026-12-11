@@ -3,6 +3,7 @@ import { AccessTokens } from './auth/access-token.js';
 import { apiDocsEnabled } from './docs/api-docs.js';
 import { CallbackSignature } from './payments/callback-signature.js';
 import { VerifyMn } from './payments/verify-mn.js';
+import { TicketLinks } from './tickets/ticket-links.js';
 
 /**
  * Every environment rule, checked once before any module is built, so a bad deploy names all its
@@ -20,6 +21,7 @@ const ENV_RULES: ((env: NodeJS.ProcessEnv) => unknown)[] = [
   (env) => AccessTokens.fromEnv(env),
   (env) => VerifyMn.fromEnv(env),
   (env) => CallbackSignature.fromEnv(env),
+  (env) => TicketLinks.fromEnv(env),
 ];
 
 /** ConfigModule's validate hook: returns the environment unchanged, or throws every broken rule at once. */
