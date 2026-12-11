@@ -320,7 +320,7 @@ paths:
       operationId: createEvent
       summary: EVENT үүсгэх
       description: >-
-        `salesCloseAt` нь `salesOpenAt`-аас хойш байна (`422` `must_be_after`). `buyerLimit` (анхдагч 20)
+        `salesCloseAt` нь `salesOpenAt`-аас хойш, `startsAt`-аас хойш биш байна (D-18; `422` `must_be_after`, `must_not_be_after`). `buyerLimit` (анхдагч 20)
         1-ээс `capacity` хүртэл, `price` (анхдагч 100,000) 1-ээс их бүхэл төгрөг (`422` `out_of_range`).
       x-permission: [admin]
       requestBody:
@@ -546,7 +546,7 @@ components:
         location: { type: string, description: Байршил. }
         capacity: { type: integer, description: Нийт суудал. }
         salesOpenAt: { type: string, format: date-time, description: Захиалга нээгдэх цаг (багтана). }
-        salesCloseAt: { type: string, format: date-time, description: Захиалга хаагдах цаг (багтахгүй). }
+        salesCloseAt: { type: string, format: date-time, description: Захиалга хаагдах цаг (багтахгүй); EVENT эхлэхээс хойш биш. }
         buyerLimit: { type: integer, description: Нэг хүний авах дээд тоо. }
         price: { type: integer, description: Нэг тасалбарын үнэ, бүхэл төгрөг. }
         createdAt: { type: string, format: date-time, description: Үүсгэсэн цаг. }
@@ -560,7 +560,7 @@ components:
         location: { type: string, minLength: 1, maxLength: 300, description: Байршил. }
         capacity: { type: integer, minimum: 1, description: Нийт суудал. }
         salesOpenAt: { type: string, format: date-time, description: Захиалга нээгдэх цаг, офсеттэй. }
-        salesCloseAt: { type: string, format: date-time, description: Захиалга хаагдах цаг, нээгдэхээс хойш. }
+        salesCloseAt: { type: string, format: date-time, description: 'Захиалга хаагдах цаг: нээгдэхээс хойш, EVENT эхлэхээс хойш биш.' }
         buyerLimit: { type: integer, minimum: 1, default: 20, description: Нэг хүний авах дээд тоо, багтаамжаас ихгүй. }
         price: { type: integer, minimum: 1, default: 100000, description: Нэг тасалбарын үнэ, бүхэл төгрөг. }
     EventPatch:
@@ -572,7 +572,7 @@ components:
         location: { type: string, minLength: 1, maxLength: 300, description: Байршил. }
         capacity: { type: integer, minimum: 1, description: Нийт суудал; хүний дээд тооноос багагүй. }
         salesOpenAt: { type: string, format: date-time, description: Захиалга нээгдэх цаг, офсеттэй. }
-        salesCloseAt: { type: string, format: date-time, description: Захиалга хаагдах цаг, нээгдэхээс хойш. }
+        salesCloseAt: { type: string, format: date-time, description: 'Захиалга хаагдах цаг: нээгдэхээс хойш, EVENT эхлэхээс хойш биш.' }
         buyerLimit: { type: integer, minimum: 1, description: Нэг хүний авах дээд тоо; өөрчлөлт түүхэнд бичигдэнэ. }
         price: { type: integer, minimum: 1, description: Нэг тасалбарын үнэ, бүхэл төгрөг. }
     BuyerLimitChange:
