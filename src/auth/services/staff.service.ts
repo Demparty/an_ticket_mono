@@ -6,6 +6,7 @@ import {
 } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../platform/database/prisma.service.js';
 import { Problem } from '../../platform/problems/problem.js';
+import { ulaanbaatarIso } from '../../platform/time/ulaanbaatar.js';
 import { hashPassword } from '../password.js';
 import { SessionsService } from './sessions.service.js';
 
@@ -17,7 +18,7 @@ export function staffView(staff: Staff) {
     name: staff.name,
     role: staff.role,
     disabled: staff.disabledAt !== null,
-    createdAt: staff.createdAt,
+    createdAt: ulaanbaatarIso(staff.createdAt),
   };
 }
 
