@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
-import { createHash, randomBytes } from 'node:crypto';
+import { randomBytes } from 'node:crypto';
 import type { Prisma } from '../../generated/prisma/client.js';
+import { sha256 } from '../../platform/crypto/sha256.js';
 import { PrismaService } from '../../platform/database/prisma.service.js';
 import type { Principal } from '../../platform/http/principal.js';
 import { Problem } from '../../platform/problems/problem.js';
@@ -21,10 +22,6 @@ export interface TokenPair {
 }
 
 type Db = PrismaService | Prisma.TransactionClient;
-
-/** SHA-256 hex: how refresh tokens and throttled emails are kept, so the database never holds the secret. */
-export const sha256 = (value: string) =>
-  createHash('sha256').update(value).digest('hex');
 
 /** Staff sessions (D-17): a short access token plus a one-time refresh token kept only as its hash. */
 @Injectable()

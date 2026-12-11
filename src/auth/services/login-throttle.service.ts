@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../platform/database/prisma.service.js';
 import { Problem } from '../../platform/problems/problem.js';
-import { sha256 } from './sessions.service.js';
+import { sha256 } from '../../platform/crypto/sha256.js';
 
 const WINDOW_MS = 15 * 60 * 1000;
 const MAX_FAILURES = 5;
