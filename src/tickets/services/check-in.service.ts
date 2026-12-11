@@ -5,12 +5,10 @@ import { PrismaService } from '../../platform/database/prisma.service.js';
 import type { Principal } from '../../platform/http/principal.js';
 import { Problem } from '../../platform/problems/problem.js';
 import { ulaanbaatarIso } from '../../platform/time/ulaanbaatar.js';
+import { gateOpen } from '../check-in-rules.js';
 import type { Scan } from '../dto/check-in.dto.js';
 import { TicketLinks } from '../ticket-links.js';
 import { ticketNumber } from './tickets.service.js';
-
-/** The gate opens this long before the EVENT starts (D-37); an earlier test scan burns no ticket. */
-const GATE_OPENS_BEFORE_MS = 6 * 60 * 60 * 1000;
 
 const TITLES = {
   admitted: 'Нэвтрэхийг зөвшөөрөв',
@@ -61,7 +59,7 @@ export class CheckInService {
       select: { startsAt: true },
     });
     if (!event) throw new Problem(404, 'not_found');
-    if (now.getTime() < event.startsAt.getTime() - GATE_OPENS_BEFORE_MS)
+    if (!gateOpen(event.startsAt, now))
       return this.refuse('not_open', eventId, principal);
 
     const id = this.links.ticketIdOfScan(scan.code);
@@ -69,7 +67,8 @@ export class CheckInService {
       ? await this.prisma.ticket.findUnique({ where: { id } })
       : null;
     if (!ticket) return this.refuse('invalid', eventId, principal);
-    if (ticket.eventId !== eventId)
+    // The path may spell the uuid in capitals; PostgreSQL returns it lower-cased.
+    if (ticket.eventId !== eventId.toLowerCase())
       return this.refuse('wrong_event', eventId, principal);
 
     const claim = await this.prisma.ticket.updateMany({

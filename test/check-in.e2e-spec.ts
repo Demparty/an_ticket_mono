@@ -238,7 +238,13 @@ describe('POST /events/{eventId}/check-ins (p5-checkin)', () => {
     ).expect(404);
     expect(
       await result(
-        scan(unassigned, links.qrText(ids[0]), randomUUID(), admin.token),
+        // A capitalised id names the same EVENT, not another one.
+        scan(
+          unassigned.toUpperCase(),
+          links.qrText(ids[0]),
+          randomUUID(),
+          admin.token,
+        ),
       ),
     ).toMatchObject({ result: 'admitted' });
 

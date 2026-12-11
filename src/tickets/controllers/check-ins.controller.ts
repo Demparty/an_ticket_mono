@@ -24,7 +24,7 @@ export class CheckInsController {
   @HttpCode(HttpStatus.OK)
   async check(
     @CurrentPrincipal() principal: Principal,
-    // A malformed id names nothing.
+    // A malformed id names nothing. Inline: a module-level pipe used once trips no-useless-assignment.
     @Param(
       'eventId',
       new ParseUUIDPipe({ errorHttpStatusCode: HttpStatus.NOT_FOUND }),

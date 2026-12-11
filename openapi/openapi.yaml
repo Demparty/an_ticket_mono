@@ -496,7 +496,7 @@ paths:
       description: >-
         Уншсан QR-ийн текстийг (эсвэл нүцгэн token) шалгаж, хүчинтэй бол нэг удаа нэвтрүүлнэ (D-36). Үр дүн бүр `200`;
         ногоон дохиог зөвхөн `admitted` өгнө. Хоёр шалгагч зэрэг уншуулсан ч нэг нэвтрэлт. Ижил `scanId`-ийн давталт
-        (хариу алга болсон үед) анхны `admitted`-ийг буцаана; өөр уншилт `already_used` ба анхны цагийг. EVENT эхлэхээс
+        ижил ажилтнаас (хариу алга болсон үед) анхны `admitted`-ийг буцаана; өөр уншилт `already_used` ба анхны цагийг. EVENT эхлэхээс
         6 цагийн өмнө `not_open`, юу ч бүртгэхгүй (D-37). Шалгагч зөвхөн томилогдсон EVENT-д; бусад нь `404`.
       x-permission: [admin, checker]
       requestBody:
@@ -1016,6 +1016,11 @@ components:
             number: { type: string, description: EVENT доторх дугаар. }
             attendeeName: { type: [string, 'null'], description: Оролцогчийн нэр; оноогоогүй бол null. }
         usedAt: { type: [string, 'null'], format: date-time, description: '`admitted`, `already_used` үед анхны нэвтрэлтийн цаг.' }
+      examples:
+        - result: already_used
+          title: Өмнө ашигласан тасалбар
+          ticket: { number: '0007', attendeeName: Сараа }
+          usedAt: '2026-12-31T19:42:10+08:00'
     GuestTicket:
       type: object
       required: [number, qrText, attendeeName, usedAt, event]

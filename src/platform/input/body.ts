@@ -2,6 +2,13 @@ import { Problem } from '../problems/problem.js';
 
 // ponytail: hand-checked JSON bodies; validate against openapi.yaml once forms grow past a few fields.
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Any uuid spelling, upper or lower case; a malformed one must not reach a uuid column (a 500). */
+export function isUuid(value: unknown): value is string {
+  return typeof value === 'string' && UUID.test(value);
+}
+
 /** A field of a parsed JSON value, or undefined when the value is not an object or lacks it. */
 export function fieldOf(body: unknown, field: string): unknown {
   if (typeof body !== 'object' || body === null || !Object.hasOwn(body, field))
