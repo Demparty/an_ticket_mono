@@ -16,21 +16,47 @@ info:
     Алдаа бүр RFC 9457 `application/problem+json`: `code` тогтмол түлхүүр, `title` Монгол
     гарчиг, `errors[]` талбар бүрийн `code` болон Монгол `message`. Frontend `code`-оор салбарлана.
 
+    ## Нэвтрэлт
+
+    Ажилтан `POST /auth/login`-оор и-мэйл, нууц үгээ илгээж 15 минутын access token ба refresh token
+    авна. Access token-ийг `Authorization: Bearer <token>` header-ээр илгээнэ. Refresh token нэг удаа
+    ажиллана: `POST /auth/refresh` шинэ хос буцаана. Токенуудыг frontend-ийн сервер (BFF) httpOnly
+    cookie-д хадгална; хөтчийн JavaScript-д хүрэхгүй. Токенгүй эсвэл хугацаа нь дууссан хүсэлт
+    `401 unauthenticated`, эрхгүй бол `403 forbidden`.
+
+    ## Цаг
+
+    Цаг бүр ISO 8601, офсеттэй. Хариу Улаанбаатарын цагаар (`+08:00`) буцна; хүсэлтэд ямар ч офсет
+    зөвшөөрнө, офсетгүй цагийг `422 invalid_format`-оор татгалзана.
+
     ## Хүсэлтийн дугаар
 
     Хариу бүр `X-Request-Id` header-тэй; алдааны `requestId` түүнтэй ижил. Frontend өөрийн
     дугаарыг (`[A-Za-z0-9_-]`, 128 хүртэл тэмдэгт) илгээвэл тэр нь хадгалагдана.
 servers:
   - url: /v1
+# Every operation needs a session unless it declares `security: []`.
+security:
+  - bearer: []
 tags:
   - name: Систем
     x-module: system
     description: Үйлчилгээний төлөв, хувилбар.
+  - name: Нэвтрэлт
+    x-module: auth
+    description: Ажилтны нэвтрэлт, session, нууц үг.
+  - name: Ажилтан
+    x-module: staff
+    description: Админ ба шалгагчийн бүртгэл.
+  - name: EVENT
+    x-module: events
+    description: EVENT-ийн тохиргоо, хүний дээд тооны түүх, шалгагчийн томилгоо.
 paths:
   /health:
     get:
       tags: [Систем]
       operationId: getHealth
+      security: []
       summary: Үйлчилгээ ба өгөгдлийн сан ажиллаж буй эсэх
       x-permission: null
       responses:
@@ -57,6 +83,7 @@ paths:
     get:
       tags: [Систем]
       operationId: getVersion
+      security: []
       summary: Ажиллаж буй хувилбар
       x-permission: null
       responses:
@@ -79,7 +106,369 @@ paths:
                       commit:
                         description: Deploy хийсэн commit SHA; тохируулаагүй бол null.
                         type: [string, 'null']
+  /auth/login:
+    post:
+      tags: [Нэвтрэлт]
+      operationId: login
+      summary: Нэвтрэх
+      description: >-
+        И-мэйлийг том жижиг үсэг ялгахгүй тулгана. Буруу и-мэйл, нууц үг, идэвхгүй бүртгэл бүгд
+        `401 invalid_credentials` буцаана, аль бүртгэл байгааг илчлэхгүй. Нэг и-мэйлээр 15 минутад 5
+        удаа алдвал тэр и-мэйлийн нэвтрэлт 15 минут түр зогсож `429 rate_limited` (Retry-After-тай).
+      x-permission: null
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: { type: string, maxLength: 254, description: Ажилтны и-мэйл. }
+                password: { type: string, maxLength: 1024, description: Нууц үг; хариунд хэзээ ч буцахгүй. }
+      responses:
+        '200': { $ref: '#/components/responses/TokenPair' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+  /auth/refresh:
+    post:
+      tags: [Нэвтрэлт]
+      operationId: refresh
+      summary: Refresh token-оор шинэ хос авах
+      description: >-
+        Refresh token бүр нэг удаа ажиллана. Ашигласан токеныг дахин илгээвэл session бүхэлдээ
+        цуцлагдана. Хугацаа дууссан, цуцлагдсан, идэвхгүй ажилтных бол `401 invalid_refresh_token`.
+      x-permission: null
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [refreshToken]
+              properties:
+                refreshToken: { type: string, maxLength: 512, description: Өмнө олгосон refresh token. }
+      responses:
+        '200': { $ref: '#/components/responses/TokenPair' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+  /auth/logout:
+    post:
+      tags: [Нэвтрэлт]
+      operationId: logout
+      summary: Гарах
+      description: Энэ session-ийг даруй хаана; түүний refresh token цаашид ажиллахгүй.
+      x-permission: [admin, checker]
+      responses:
+        '204': { description: Session хаагдсан. }
+        '401': { $ref: '#/components/responses/Problem' }
+  /auth/password/change:
+    post:
+      tags: [Нэвтрэлт]
+      operationId: changePassword
+      summary: Өөрийн нууц үгийг солих
+      description: >-
+        Одоогийн нууц үг буруу бол `422` (`currentPassword` `incorrect`); энэ нь нэвтрэлтийн алдаанд
+        тоологдоно. Шинэ нууц үг 10-1024 тэмдэгт, хуучнаас өөр. Энэ session нээлттэй үлдэж, бусад нь хаагдана.
+      x-permission: [admin, checker]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [currentPassword, newPassword]
+              properties:
+                currentPassword: { type: string, maxLength: 1024, description: Одоогийн нууц үг. }
+                newPassword: { type: string, minLength: 10, maxLength: 1024, description: Шинэ нууц үг. }
+      responses:
+        '204': { description: Нууц үг солигдсон. }
+        '401': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+  /me:
+    get:
+      tags: [Нэвтрэлт]
+      operationId: getMe
+      summary: Нэвтэрсэн ажилтан
+      x-permission: [admin, checker]
+      responses:
+        '200': { $ref: '#/components/responses/StaffResponse' }
+        '401': { $ref: '#/components/responses/Problem' }
+  /staff:
+    get:
+      tags: [Ажилтан]
+      operationId: listStaff
+      summary: Ажилтны жагсаалт
+      description: Нэрээр эрэмбэлсэн бүх ажилтан, идэвхгүй нь мөн орно.
+      x-permission: [admin]
+      responses:
+        '200':
+          description: Ажилтнууд.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/Staff' }, description: Ажилтнууд. }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [Ажилтан]
+      operationId: createStaff
+      summary: Ажилтан үүсгэх
+      description: >-
+        Түр нууц үгтэйгээр үүсгэнэ; ажилтан нэвтэрсний дараа `POST /auth/password/change`-оор солино.
+        И-мэйлийг trim хийж жижиг үсгээр хадгална. Ашиглагдсан и-мэйл бол `409 duplicate` (`email`).
+      x-permission: [admin]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, name, role, password]
+              properties:
+                email: { type: string, format: email, maxLength: 254, description: Нэвтрэх и-мэйл. }
+                name: { type: string, minLength: 1, maxLength: 200, description: Дэлгэцэд харагдах нэр. }
+                role: { $ref: '#/components/schemas/StaffRole', description: Үүрэг. }
+                password: { type: string, minLength: 10, maxLength: 1024, description: Түр нууц үг. }
+      responses:
+        '201': { $ref: '#/components/responses/StaffResponse' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+  /staff/{staffId}:
+    parameters:
+      - $ref: '#/components/parameters/StaffId'
+    patch:
+      tags: [Ажилтан]
+      operationId: updateStaff
+      summary: Ажилтны нэр, үүрэг, идэвхийг өөрчлөх
+      description: >-
+        Илгээсэн талбарууд л өөрчлөгдөнө. Идэвхгүй болгоход ажилтны бүх session даруй хаагдана.
+        Админ өөрийгөө идэвхгүй болгох, өөрийн үүргийг бууруулахыг `409 own_account` татгалзана.
+        Шалгагчийг админ болгоход EVENT-ийн томилгоо хэвээр үлдэнэ, админд нөлөөгүй.
+      x-permission: [admin]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              minProperties: 1
+              properties:
+                name: { type: string, minLength: 1, maxLength: 200, description: Шинэ нэр. }
+                role: { $ref: '#/components/schemas/StaffRole', description: Үүрэг. }
+                disabled: { type: boolean, description: true бол нэвтрэх эрхгүй болно; false бол сэргэнэ. }
+      responses:
+        '200': { $ref: '#/components/responses/StaffResponse' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+  /staff/{staffId}/password:
+    parameters:
+      - $ref: '#/components/parameters/StaffId'
+    put:
+      tags: [Ажилтан]
+      operationId: setStaffPassword
+      summary: Ажилтанд шинэ түр нууц үг тавих
+      description: Мартсан нууц үгийг сэргээх арга. Ажилтны бүх session хаагдана.
+      x-permission: [admin]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [password]
+              properties:
+                password: { type: string, minLength: 10, maxLength: 1024, description: Шинэ түр нууц үг. }
+      responses:
+        '204': { description: Нууц үг солигдсон. }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+  /events:
+    get:
+      tags: [EVENT]
+      operationId: listEvents
+      summary: EVENT-ийн жагсаалт
+      description: Эхлэх цагаар эрэмбэлнэ. Админ бүгдийг, шалгагч зөвхөн томилогдсоноо харна.
+      x-permission: [admin, checker]
+      responses:
+        '200':
+          description: EVENT-үүд.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/Event' }, description: EVENT-үүд. }
+        '401': { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [EVENT]
+      operationId: createEvent
+      summary: EVENT үүсгэх
+      description: >-
+        `salesCloseAt` нь `salesOpenAt`-аас хойш, `startsAt`-аас хойш биш байна (D-18; `422` `must_be_after`, `must_not_be_after`). `buyerLimit` (анхдагч 20)
+        1-ээс `capacity` хүртэл, `price` (анхдагч 100,000) 1-ээс их бүхэл төгрөг (`422` `out_of_range`).
+      x-permission: [admin]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/EventInput' }
+      responses:
+        '201': { $ref: '#/components/responses/EventResponse' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+  /events/{eventId}:
+    parameters:
+      - $ref: '#/components/parameters/EventId'
+    get:
+      tags: [EVENT]
+      operationId: getEvent
+      summary: Нэг EVENT
+      description: Шалгагчид томилогдоогүй EVENT `404 not_found` (байгааг нь илчлэхгүй).
+      x-permission: [admin, checker]
+      responses:
+        '200': { $ref: '#/components/responses/EventResponse' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+    patch:
+      tags: [EVENT]
+      operationId: updateEvent
+      summary: EVENT-ийн тохиргоог өөрчлөх
+      description: >-
+        Илгээсэн талбарууд л өөрчлөгдөнө; дүрэм нь үүсгэхтэй ижил, шинэ ба хуучин утгыг хамтад нь шалгана.
+        `buyerLimit` өөрчлөгдвөл хэн, хэзээ, хуучин ба шинэ утга түүхэнд нэг transaction-д бичигдэнэ (§8.8);
+        шинэ лимит зөвхөн шинэ захиалгад үйлчилнэ. Үнийн өөрчлөлт үүссэн захиалгын дүнд нөлөөлөхгүй.
+      x-permission: [admin]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/EventPatch' }
+      responses:
+        '200': { $ref: '#/components/responses/EventResponse' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+    delete:
+      tags: [EVENT]
+      operationId: deleteEvent
+      summary: EVENT устгах
+      description: Хүний дээд тооны түүхтэй EVENT-ийг устгахгүй (`409 event_in_use`); түүх хадгалагдана.
+      x-permission: [admin]
+      responses:
+        '204': { description: Устгасан. }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+  /events/{eventId}/buyer-limit-changes:
+    parameters:
+      - $ref: '#/components/parameters/EventId'
+    get:
+      tags: [EVENT]
+      operationId: listBuyerLimitChanges
+      summary: Хүний дээд тооны өөрчлөлтийн түүх
+      description: Шинэ нь эхэндээ.
+      x-permission: [admin]
+      responses:
+        '200':
+          description: Өөрчлөлтүүд.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/BuyerLimitChange' }, description: Өөрчлөлтүүд. }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /events/{eventId}/assignments:
+    parameters:
+      - $ref: '#/components/parameters/EventId'
+    get:
+      tags: [EVENT]
+      operationId: listAssignments
+      summary: EVENT-д томилогдсон шалгагчид
+      x-permission: [admin]
+      responses:
+        '200':
+          description: Томилгоонууд.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/Assignment' }, description: Томилгоонууд, нэрээр эрэмбэлсэн. }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /events/{eventId}/assignments/{staffId}:
+    parameters:
+      - $ref: '#/components/parameters/EventId'
+      - $ref: '#/components/parameters/StaffId'
+    put:
+      tags: [EVENT]
+      operationId: assignChecker
+      summary: Шалгагчийг EVENT-д томилох
+      description: >-
+        Давтан дуудахад өөрчлөгдөхгүй. Зөвхөн `checker` үүрэгтэй ажилтныг томилно; бусад нь `422`
+        (`staffId` `not_checker`).
+      x-permission: [admin]
+      responses:
+        '204': { description: Томилогдсон. }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+    delete:
+      tags: [EVENT]
+      operationId: unassignChecker
+      summary: Томилгоог цуцлах
+      description: Томилгоогүй байсан ч `204`. Шалгагч тэр EVENT-ийг шууд харахаа болино.
+      x-permission: [admin]
+      responses:
+        '204': { description: Томилгоогүй боллоо. }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
 components:
+  securitySchemes:
+    bearer:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT (EdDSA, 15 минут)
+  parameters:
+    EventId:
+      name: eventId
+      in: path
+      required: true
+      description: EVENT-ийн дугаар.
+      schema: { type: string, format: uuid }
+    StaffId:
+      name: staffId
+      in: path
+      required: true
+      description: Ажилтны дугаар.
+      schema: { type: string, format: uuid }
   responses:
     Problem:
       description: RFC 9457 алдаа.
@@ -87,7 +476,128 @@ components:
         application/problem+json:
           schema:
             $ref: '#/components/schemas/Problem'
+    RateLimited:
+      description: Нэвтрэлт түр зогссон (`rate_limited`).
+      headers:
+        Retry-After: { schema: { type: integer }, description: Дахин оролдох хүртэлх секунд. }
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    TokenPair:
+      description: Шинэ токенууд.
+      headers:
+        Cache-Control: { schema: { type: string, enum: [no-store] }, description: Токенуудыг кэшлэхгүй. }
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [data]
+            properties:
+              data:
+                description: Токенууд.
+                type: object
+                required: [accessToken, accessTokenExpiresAt, refreshToken, refreshTokenExpiresAt]
+                properties:
+                  accessToken: { type: string, description: 'Access token; `Authorization: Bearer`-т илгээнэ.' }
+                  accessTokenExpiresAt: { type: string, format: date-time, description: Access token дуусах цаг. }
+                  refreshToken: { type: string, description: Нэг удаагийн refresh token. }
+                  refreshTokenExpiresAt: { type: string, format: date-time, description: Refresh token дуусах цаг. }
+    StaffResponse:
+      description: Ажилтан.
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [data]
+            properties:
+              data: { $ref: '#/components/schemas/Staff', description: Ажилтан. }
+    EventResponse:
+      description: EVENT.
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [data]
+            properties:
+              data: { $ref: '#/components/schemas/Event', description: EVENT. }
   schemas:
+    StaffRole:
+      description: '`admin` бүх EVENT, тохиргоо, тайланд хандана; `checker` зөвхөн томилогдсон EVENT-ийн QR шалгана.'
+      type: string
+      enum: [admin, checker]
+    Staff:
+      type: object
+      required: [id, email, name, role, disabled, createdAt]
+      properties:
+        id: { type: string, format: uuid, description: Ажилтны дугаар. }
+        email: { type: string, description: Жижиг үсгээр хадгалсан нэвтрэх и-мэйл. }
+        name: { type: string, description: Дэлгэцэд харагдах нэр. }
+        role: { $ref: '#/components/schemas/StaffRole', description: Үүрэг. }
+        disabled: { type: boolean, description: true бол нэвтрэх эрхгүй. }
+        createdAt: { type: string, format: date-time, description: Үүсгэсэн цаг. }
+    Event:
+      type: object
+      required: [id, name, startsAt, location, capacity, salesOpenAt, salesCloseAt, buyerLimit, price, createdAt, updatedAt]
+      properties:
+        id: { type: string, format: uuid, description: EVENT-ийн дугаар. }
+        name: { type: string, description: EVENT-ийн нэр. }
+        startsAt: { type: string, format: date-time, description: Эхлэх цаг. }
+        location: { type: string, description: Байршил. }
+        capacity: { type: integer, description: Нийт суудал. }
+        salesOpenAt: { type: string, format: date-time, description: Захиалга нээгдэх цаг (багтана). }
+        salesCloseAt: { type: string, format: date-time, description: Захиалга хаагдах цаг (багтахгүй); EVENT эхлэхээс хойш биш. }
+        buyerLimit: { type: integer, description: Нэг хүний авах дээд тоо. }
+        price: { type: integer, description: Нэг тасалбарын үнэ, бүхэл төгрөг. }
+        createdAt: { type: string, format: date-time, description: Үүсгэсэн цаг. }
+        updatedAt: { type: string, format: date-time, description: Сүүлд өөрчилсөн цаг. }
+    EventInput:
+      type: object
+      required: [name, startsAt, location, capacity, salesOpenAt, salesCloseAt]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 200, description: EVENT-ийн нэр. }
+        startsAt: { type: string, format: date-time, description: Эхлэх цаг, офсеттэй. }
+        location: { type: string, minLength: 1, maxLength: 300, description: Байршил. }
+        capacity: { type: integer, minimum: 1, description: Нийт суудал. }
+        salesOpenAt: { type: string, format: date-time, description: Захиалга нээгдэх цаг, офсеттэй. }
+        salesCloseAt: { type: string, format: date-time, description: 'Захиалга хаагдах цаг: нээгдэхээс хойш, EVENT эхлэхээс хойш биш.' }
+        buyerLimit: { type: integer, minimum: 1, default: 20, description: Нэг хүний авах дээд тоо, багтаамжаас ихгүй. }
+        price: { type: integer, minimum: 1, default: 100000, description: Нэг тасалбарын үнэ, бүхэл төгрөг. }
+    EventPatch:
+      type: object
+      minProperties: 1
+      properties:
+        name: { type: string, minLength: 1, maxLength: 200, description: EVENT-ийн нэр. }
+        startsAt: { type: string, format: date-time, description: Эхлэх цаг, офсеттэй. }
+        location: { type: string, minLength: 1, maxLength: 300, description: Байршил. }
+        capacity: { type: integer, minimum: 1, description: Нийт суудал; хүний дээд тооноос багагүй. }
+        salesOpenAt: { type: string, format: date-time, description: Захиалга нээгдэх цаг, офсеттэй. }
+        salesCloseAt: { type: string, format: date-time, description: 'Захиалга хаагдах цаг: нээгдэхээс хойш, EVENT эхлэхээс хойш биш.' }
+        buyerLimit: { type: integer, minimum: 1, description: Нэг хүний авах дээд тоо; өөрчлөлт түүхэнд бичигдэнэ. }
+        price: { type: integer, minimum: 1, description: Нэг тасалбарын үнэ, бүхэл төгрөг. }
+    BuyerLimitChange:
+      type: object
+      required: [id, oldLimit, newLimit, changedAt, changedBy]
+      properties:
+        id: { type: string, format: uuid, description: Бичлэгийн дугаар. }
+        oldLimit: { type: integer, description: Өмнөх дээд тоо. }
+        newLimit: { type: integer, description: Шинэ дээд тоо. }
+        changedAt: { type: string, format: date-time, description: Өөрчилсөн цаг. }
+        changedBy:
+          description: Өөрчилсөн админ.
+          type: object
+          required: [id, name]
+          properties:
+            id: { type: string, format: uuid, description: Ажилтны дугаар. }
+            name: { type: string, description: Ажилтны нэр. }
+    Assignment:
+      type: object
+      required: [staffId, name, email, assignedAt]
+      properties:
+        staffId: { type: string, format: uuid, description: Шалгагчийн дугаар. }
+        name: { type: string, description: Шалгагчийн нэр. }
+        email: { type: string, description: Шалгагчийн и-мэйл. }
+        assignedAt: { type: string, format: date-time, description: Томилсон цаг. }
     Problem:
       type: object
       required: [type, title, status, code, detail, requestId, errors]
