@@ -12,6 +12,6 @@
 | 2. Захиалга | 🟡 | Код бүрэн (p2-schema, p2-order, p2-status, p2-expiry). Үлдсэн: `p2-openapi` гэрээг frontend-д мэдэгдэх |
 | 3. QPay төлбөр | 🟡 | Код бүрэн (p3-*); frontend-д гэрээ мэдэгдэх л үлдсэн (p3-openapi). D-24…D-30. Verify.MN API: [verify-mn-api](../knowledge/wiki/sources/verify-mn-api.md) |
 | 4. QR ба Email | 🟡 | Ажлууд `tasks.json`-д (p4-*); D-31…D-35. И-мэйл (`p4-email`) Verify.MN-ийн хариуг хүлээнэ (D-32), тиймээс «нэг и-мэйлд 20 холбоос» шалгуур хүртэл үе бүрэн дуусахгүй |
-| 5. Үүд | ⬜ | |
+| 5. Үүд | 🟡 | Код бүрэн (D-36, D-37); `p5-openapi` frontend-д мэдэгдэхийг хүлээж байна |
 | 6. Админ тайлан, Excel | ⬜ | |
 | Нээлт | ⬜ | 8.6, 8.7 ба бодит Verify.MN туршилтын гүйлгээ |

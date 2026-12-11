@@ -41,9 +41,8 @@
 | `events` | EVENT тохиргоо: огноо, багтаамж, захиалгын цонх, үнэ, хүний дээд тоо, түүх, шалгагчийн томилгоо (`staff` хүснэгтээс нэр, үүргийг уншина), суудлын тоолол `seats.ts` (`order` хүснэгтийг уншина; багтаамжийн доод хязгаар, сул суудал) | platform, auth; `order` хүснэгтийг зөвхөн уншина (`seats.ts`) | ✅ 1-р үе |
 | `orders` | нийтийн EVENT ба сул суудал, захиалагч таних (утас), нөөц, хүний лимит, IP хязгаар, захиалгын хувийн холбоос (EVENT-ийн мөрийг `events`-ийн `lockEvent`-ээр түгжинэ); `markPaid` тасалбарыг `tickets`-ээр олгоно, захиалгын хуудас тасалбаруудыг `tickets`-ээс авна, нэр оноох route | platform, events, tickets | ✅ 2-р үе |
 | `payments` | Verify.MN QPay нэхэмжлэх (`verify-mn.ts` client: `VERIFY_API_KEY`, `VERIFY_API_URL`; callback хаяг `PUBLIC_API_URL`, гарын үсэг `VERIFY_WEBHOOK_SECRET`), баталгаа тулгах (захиалгыг `orders.markPaid`-аар зарна), нөөц дуусгах job `HoldExpiry` (`orders.lapsedHolds`, `orders.expire`), админы тулгалт (`ReconciliationService`), idempotency, зөрсөн төлбөр | platform, orders | 🟡 3-р үе |
-| `tickets` | тасалбар олгох (дуудагчийн transaction-д), QR token (HMAC, D-35), зочны тасалбарын хуудас, оролцогчийн нэр | platform | 🟡 4-р үе |
+| `tickets` | тасалбар олгох (дуудагчийн transaction-д), QR token (HMAC, D-35), зочны тасалбарын хуудас, оролцогчийн нэр, үүдний QR шалгалт ба нэг удаагийн нэвтрэлт (`ticket` хүснэгтийг эзэмшдэг тул тусдаа `checkin` модуль үүсгээгүй; шалгагчийн scope `events`-ийн `visibleTo`; `event` хүснэгтээс эхлэх цагийг зөвхөн уншина) | platform, events | 🟡 4-р үе, ✅ 5-р үе |
 | `delivery` | и-мэйл ажлын төлөв, Verify.MN Email adapter, давталт | platform, tickets | ⬜ 4-р үе |
-| `checkin` | QR шалгалт, нэг удаагийн нэвтрэлт, шалгагчийн scope | platform, auth, tickets | ⬜ 5-р үе |
 | `reports` | тайлангийн нэг тооцоолол; графикийн өгөгдөл ба Excel хоёулаа үүнийг дуудна | platform, бусад модулийн унших query | ⬜ 6-р үе |
 
 Доош чиглэсэн импорт л зөвшөөрөгдөнө; цикл үүсгэхгүй. `orders` нь `payments`-ийг нэрлэхгүй: төлбөр

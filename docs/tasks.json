@@ -103,6 +103,24 @@
       "title": "Verify.MN Email-ээр тасалбарын холбоос илгээх, давтах (§4) — D-32: Verify.MN-ийн хариу хүлээж байна, эхлүүлэхгүй",
       "done_when": "Verify.MN загварын асуултын хариу ирж, шийдвэр гарсны дараа тодорхойлно",
       "passes": false
+    },
+    {
+      "id": "p5-openapi",
+      "title": "Үүдний шалгалтын гэрээ: POST /events/{eventId}/check-ins, CheckIn хариу (D-36, D-37); frontend-д мэдэгдэх",
+      "done_when": "openapi.yaml-д route, schema, жишээ; Spectral ногоон; frontend-д мэдэгдсэн",
+      "passes": false
+    },
+    {
+      "id": "p5-schema",
+      "title": "ticket-д used_at, used_by, scan_id багана, CHECK (хамт хоосон/хамт бөглөгдсөн) migration",
+      "done_when": "migration diff-ээр; CHECK-ийг e2e эсвэл SQL-ээр зөрчихөд татгалзана",
+      "passes": true
+    },
+    {
+      "id": "p5-checkin",
+      "title": "QR шалгах: admitted / already_used / invalid / wrong_event / not_open, scanId idempotency, шалгагчийн scope",
+      "done_when": "e2e: хоёр зэрэг хүсэлт нэг нэвтрэлт; давталт анхны цагийг буцаана; ижил scanId admitted; томилгоогүй EVENT 404; 6 цагаас өмнө not_open; нэвтэрсэн тасалбарын нэр засахад 409 ticket_used; захиалга/зочны хуудас usedAt харуулна",
+      "passes": true
     }
   ]
 }

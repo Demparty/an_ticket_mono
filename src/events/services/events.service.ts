@@ -38,7 +38,7 @@ export function eventView(event: Event) {
 }
 
 /** A checker sees only the EVENTs they are assigned to; an admin sees all. */
-function visibleTo(principal: Principal): Prisma.EventWhereInput {
+export function visibleTo(principal: Principal): Prisma.EventWhereInput {
   return principal.role === 'admin'
     ? {}
     : { assignments: { some: { staffId: principal.staffId } } };

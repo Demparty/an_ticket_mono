@@ -26,6 +26,24 @@ describe('TicketLinks', () => {
     expect(links.ticketIdOf(`${token}A`)).toBeNull();
   });
 
+  it('reads a gate scan as a ticket page URL on any host, or as a bare token', () => {
+    const token = links.token(id);
+    for (const code of [
+      token,
+      `https://ticket.example.mn/t/${token}`,
+      `http://ticket.example.mn/t/${token}/`,
+      `https://old.example.mn/t/${token}?utm=x`,
+    ])
+      expect(links.ticketIdOfScan(code)).toBe(id);
+    for (const code of [
+      `https://ticket.example.mn/t/${token}x`,
+      `${token}/`,
+      '',
+      '/t/',
+    ])
+      expect(links.ticketIdOfScan(code)).toBeNull();
+  });
+
   it('needs a long secret and an https address in production', () => {
     expect(() => TicketLinks.fromEnv({ NODE_ENV: 'production' })).toThrow(
       'TICKET_TOKEN_SECRET',

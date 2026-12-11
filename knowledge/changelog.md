@@ -5,6 +5,16 @@
 
 ## 2026-12-11
 
+### Үүдний QR шалгалт (`p5-openapi`, `p5-schema`, `p5-checkin`)
+
+- `POST /events/{eventId}/check-ins` `{code, scanId}`: QR-ийн текст эсвэл token-ийг шалгаж нэг удаа нэвтрүүлнэ (D-36).
+  Үр дүн `200`: `admitted`, `already_used` (анхны цагтай), `invalid`, `wrong_event`, `not_open` (эхлэхээс 6 цагийн
+  өмнө, D-37), Монгол `title`-тай. Зэрэг уншилт нэг нэвтрэлт; ижил `scanId`-ийн давталт анхны `admitted`-ийг буцаана.
+  Шалгагч зөвхөн томилогдсон EVENT-д (бусад `404`), admin бүгдэд.
+- Захиалгын ба зочны хуудасны `usedAt` бөглөгдөнө; нэвтэрсэн тасалбарын нэр засахад `409 ticket_used`.
+- Deploy: migration `20261211070000_ticket_check_in` (`ticket`-д `used_at`, `used_by`, `scan_id`, CHECK
+  `ticket_use_fields`). Env байхгүй.
+
 ### Оролцогчийн нэр (`p4-names`)
 
 - `PUT /public/orders/{token}/tickets/{ticketId}/name`: захиалгын холбоосоор өөрийн тасалбарт нэр оноож засна, `null`

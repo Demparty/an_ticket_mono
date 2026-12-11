@@ -82,7 +82,7 @@ tags:
     description: Нийтэд харагдах EVENT, худалдан авагчийн захиалга ба хувийн холбоос.
   - name: Тасалбар
     x-module: tickets
-    description: Тасалбар, QR, оролцогчийн нэр.
+    description: Тасалбар, QR, оролцогчийн нэр, үүдний QR шалгалт.
   - name: Төлбөр
     x-module: payments
     description: Verify.MN QPay нэхэмжлэх, төлбөрийн мэдэгдэл, зөрсөн төлбөрийн тулгалт.
@@ -486,6 +486,42 @@ paths:
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/Problem' }
+  /events/{eventId}/check-ins:
+    parameters:
+      - $ref: '#/components/parameters/EventId'
+    post:
+      tags: [Тасалбар]
+      operationId: checkIn
+      summary: Үүдэнд QR шалгах
+      description: >-
+        Уншсан QR-ийн текстийг (эсвэл нүцгэн token) шалгаж, хүчинтэй бол нэг удаа нэвтрүүлнэ (D-36). Үр дүн бүр `200`;
+        ногоон дохиог зөвхөн `admitted` өгнө. Хоёр шалгагч зэрэг уншуулсан ч нэг нэвтрэлт. Ижил `scanId`-ийн давталт
+        ижил ажилтнаас (хариу алга болсон үед) анхны `admitted`-ийг буцаана; өөр уншилт `already_used` ба анхны цагийг. EVENT эхлэхээс
+        6 цагийн өмнө `not_open`, юу ч бүртгэхгүй (D-37). Шалгагч зөвхөн томилогдсон EVENT-д; бусад нь `404`.
+      x-permission: [admin, checker]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code, scanId]
+              properties:
+                code: { type: string, minLength: 1, maxLength: 512, description: 'QR-ийн бүтэн текст (`<web>/t/<token>`) эсвэл token.' }
+                scanId: { type: string, format: uuid, description: Уншилт бүрт апп шинээр үүсгэнэ; давтахдаа ижлийг илгээнэ. }
+      responses:
+        '200':
+          description: Шалгалтын үр дүн.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/CheckIn', description: Үр дүн. }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
   /public/events:
     get:
       tags: [Захиалга]
@@ -609,7 +645,7 @@ paths:
       description: >-
         Зөвхөн захиалгын холбоосоор (D-31); нэрийг trim хийнэ, хоосон бол `422`; `null` бол нэрийг арилгана.
         Өөр захиалгын эсвэл байхгүй тасалбар, төлөгдөөгүй захиалга (тасалбаргүй) `404 not_found`. Нэвтэрсэн
-        тасалбарын нэр `409 ticket_used` (5-р үеэс).
+        тасалбарын нэр `409 ticket_used`.
       x-permission: null
       security: []
       requestBody:
@@ -960,7 +996,31 @@ components:
         number: { type: string, description: 'EVENT доторх дугаар, жишээ нь `0007`.' }
         qrText: { type: string, description: 'QR-д кодлох текст: тасалбарын хуудасны URL (`.../t/<token>`).' }
         attendeeName: { type: [string, 'null'], maxLength: 100, description: Оролцогчийн нэр; оноогоогүй бол null. }
-        usedAt: { type: [string, 'null'], format: date-time, description: 'Анхны нэвтрэлтийн цаг; null бол нэр засаж болно (5-р үеэс бөглөгдөнө).' }
+        usedAt: { type: [string, 'null'], format: date-time, description: 'Анхны нэвтрэлтийн цаг; null бол нэр засаж болно.' }
+    CheckIn:
+      type: object
+      required: [result, title, ticket, usedAt]
+      properties:
+        result:
+          type: string
+          enum: [admitted, already_used, invalid, wrong_event, not_open]
+          description: >-
+            `admitted` нэвтрүүлэх (ногоон); `already_used` өмнө нэвтэрсэн; `invalid` танигдахгүй; `wrong_event` өөр
+            EVENT-ийн тасалбар; `not_open` шалгалт эхлээгүй. Сүүлийн дөрөв улаан.
+        title: { type: string, description: 'Дэлгэцэнд харуулах Монгол текст, жишээ нь «Нэвтрэхийг зөвшөөрөв».' }
+        ticket:
+          description: '`admitted`, `already_used` үед тасалбар; бусад үед null.'
+          type: [object, 'null']
+          required: [number, attendeeName]
+          properties:
+            number: { type: string, description: EVENT доторх дугаар. }
+            attendeeName: { type: [string, 'null'], description: Оролцогчийн нэр; оноогоогүй бол null. }
+        usedAt: { type: [string, 'null'], format: date-time, description: '`admitted`, `already_used` үед анхны нэвтрэлтийн цаг.' }
+      examples:
+        - result: already_used
+          title: Өмнө ашигласан тасалбар
+          ticket: { number: '0007', attendeeName: Сараа }
+          usedAt: '2026-12-31T19:42:10+08:00'
     GuestTicket:
       type: object
       required: [number, qrText, attendeeName, usedAt, event]
@@ -968,7 +1028,7 @@ components:
         number: { type: string, description: EVENT доторх дугаар. }
         qrText: { type: string, description: QR-д кодлох текст (энэ хуудасны URL). }
         attendeeName: { type: [string, 'null'], maxLength: 100, description: Оролцогчийн нэр; оноогоогүй бол null. }
-        usedAt: { type: [string, 'null'], format: date-time, description: Анхны нэвтрэлтийн цаг (5-р үеэс). }
+        usedAt: { type: [string, 'null'], format: date-time, description: Анхны нэвтрэлтийн цаг. }
         event:
           description: EVENT.
           type: object
