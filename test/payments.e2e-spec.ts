@@ -163,7 +163,7 @@ describe('POST /public/orders/{token}/payment (p3-invoice)', () => {
     const paid = await reservedOrder();
     await prisma.order.update({
       where: { id: paid.order.id },
-      data: { status: 'paid' },
+      data: { status: 'paid', soldAt: new Date() },
     });
     expect((await pay(paid.token)).body).toMatchObject({
       code: 'order_not_payable',

@@ -144,7 +144,7 @@ export class OrdersService {
     // neither holds seats, so the seat check above covers both.
     const sold = await tx.order.updateMany({
       where: { id: orderId, status: { in: ['reserved', 'expired'] } },
-      data: { status: 'paid' },
+      data: { status: 'paid', soldAt: now },
     });
     if (sold.count !== 1) return false;
     // Still under the EVENT lock, in the paying transaction (D-33).

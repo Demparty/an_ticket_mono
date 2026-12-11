@@ -192,7 +192,7 @@ describe('holding seats (§2, D-19, D-20)', () => {
     );
     await prisma.order.updateMany({
       where: { phone: '88112233' },
-      data: { status: 'paid' },
+      data: { status: 'paid', soldAt: new Date() },
     });
     await order(event.id, { ...buyer, phone: '95112233', quantity: 5 }).expect(
       201,

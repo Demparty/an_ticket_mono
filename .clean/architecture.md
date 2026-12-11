@@ -43,7 +43,7 @@
 | `payments` | Verify.MN QPay нэхэмжлэх (`verify-mn.ts` client: `VERIFY_API_KEY`, `VERIFY_API_URL`; callback хаяг `PUBLIC_API_URL`, гарын үсэг `VERIFY_WEBHOOK_SECRET`), баталгаа тулгах (захиалгыг `orders.markPaid`-аар зарна), нөөц дуусгах job `HoldExpiry` (`orders.lapsedHolds`, `orders.expire`), админы тулгалт (`ReconciliationService`), idempotency, зөрсөн төлбөр | platform, orders | 🟡 3-р үе |
 | `tickets` | тасалбар олгох (дуудагчийн transaction-д), QR token (HMAC, D-35), зочны тасалбарын хуудас, оролцогчийн нэр, үүдний QR шалгалт ба нэг удаагийн нэвтрэлт (`ticket` хүснэгтийг эзэмшдэг тул тусдаа `checkin` модуль үүсгээгүй; шалгагчийн scope `events`-ийн `visibleTo`; `event` хүснэгтээс эхлэх цагийг зөвхөн уншина) | platform, events | 🟡 4-р үе, ✅ 5-р үе |
 | `delivery` | и-мэйл ажлын төлөв, Verify.MN Email adapter, давталт | platform, tickets | ⬜ 4-р үе |
-| `reports` | тайлангийн нэг тооцоолол; графикийн өгөгдөл ба Excel хоёулаа үүнийг дуудна | platform, бусад модулийн унших query | ⬜ 6-р үе |
+| `reports` | тайлангийн нэг тооцоолол (`ReportsService`); дэлгэцийн тайлан, жагсаалт, Excel (`exceljs`, D-40) бүгд үүнийг дуудна; `event`, `order`, `ticket`, `payment` хүснэгтийг зөвхөн уншина | platform, tickets (`ticketNumber`) | ✅ 6-р үе |
 
 Доош чиглэсэн импорт л зөвшөөрөгдөнө; цикл үүсгэхгүй. `orders` нь `payments`-ийг нэрлэхгүй: төлбөр
 баталгаажихад `payments` нь `orders`-ийн «борлуулалт болгох» үйлдлийг нэг transaction дотор дуудна. `tickets` нь

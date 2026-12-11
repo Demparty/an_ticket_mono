@@ -1,0 +1,72 @@
+import { describe, expect, it } from 'vitest';
+import { ulaanbaatarIso } from '../platform/time/ulaanbaatar.js';
+import {
+  attendanceRate,
+  periodOf,
+  quantityCounts,
+  salesSeries,
+} from './report-rules.js';
+
+describe('periodOf', () => {
+  it('covers whole Ulaanbaatar days, both ends included', () => {
+    const { start, end } = periodOf('2026-12-25', '2026-12-26');
+    expect(ulaanbaatarIso(start)).toBe('2026-12-25T00:00:00.000+08:00');
+    expect(ulaanbaatarIso(end)).toBe('2026-12-27T00:00:00.000+08:00');
+  });
+});
+
+describe('salesSeries', () => {
+  const span = periodOf('2026-12-25', '2026-12-26');
+  const sale = (iso: string, quantity: number) => ({
+    soldAt: new Date(iso),
+    quantity,
+    amount: quantity * 100_000,
+  });
+
+  it('groups by Ulaanbaatar day with empty days as 0', () => {
+    const series = salesSeries(
+      [
+        sale('2026-12-25T23:59:00+08:00', 12),
+        sale('2026-12-25T00:00:00+08:00', 8),
+      ],
+      'day',
+      span,
+    );
+    expect(
+      series.map((p) => [ulaanbaatarIso(p.start), p.tickets, p.revenue]),
+    ).toEqual([
+      ['2026-12-25T00:00:00.000+08:00', 20, 2_000_000],
+      ['2026-12-26T00:00:00.000+08:00', 0, 0],
+    ]);
+  });
+
+  it('has 48 hours for two days and widens to a sale outside the span', () => {
+    expect(salesSeries([], 'hour', span)).toHaveLength(48);
+    const late = salesSeries(
+      [sale('2026-12-28T10:00:00+08:00', 1)],
+      'day',
+      span,
+    );
+    expect(late).toHaveLength(4);
+    expect(late[3].tickets).toBe(1);
+  });
+});
+
+describe('quantityCounts', () => {
+  it('lists every count up to the limit, and a larger past order too', () => {
+    expect(quantityCounts([12, 8], 20)).toHaveLength(20);
+    expect(quantityCounts([12, 8], 20)[11]).toEqual({
+      quantity: 12,
+      orders: 1,
+    });
+    expect(quantityCounts([7], 5).at(-1)).toEqual({ quantity: 7, orders: 1 });
+  });
+});
+
+describe('attendanceRate', () => {
+  it('is 5% for 1 of 20, one decimal, and null with nothing issued', () => {
+    expect(attendanceRate(1, 20)).toBe(5);
+    expect(attendanceRate(1, 3)).toBe(33.3);
+    expect(attendanceRate(0, 0)).toBeNull();
+  });
+});

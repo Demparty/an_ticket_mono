@@ -68,6 +68,7 @@ async function order(
       unitPrice: 50_000,
       amount: quantity * 50_000,
       status: paid ? 'paid' : 'expired',
+      soldAt: paid ? new Date(now - 1500) : null,
       createdAt: new Date(now - 2000),
       expiresAt: new Date(now - 1000),
       tokenHash: createHash('sha256').update(randomUUID()).digest('hex'),

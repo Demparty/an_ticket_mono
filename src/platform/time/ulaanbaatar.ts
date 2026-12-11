@@ -7,3 +7,13 @@ export function ulaanbaatarIso(instant: Date): string {
     .toISOString()
     .replace('Z', '+08:00');
 }
+
+/** The instant an Ulaanbaatar calendar day (2026-12-25) begins. */
+export function ulaanbaatarMidnight(date: string): Date {
+  return new Date(Date.parse(`${date}T00:00:00Z`) - OFFSET_MS);
+}
+
+/** The Ulaanbaatar calendar day of an instant, as 2026-12-25. */
+export function ulaanbaatarDate(instant: Date): string {
+  return new Date(instant.getTime() + OFFSET_MS).toISOString().slice(0, 10);
+}

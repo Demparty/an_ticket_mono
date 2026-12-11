@@ -67,6 +67,7 @@ async function tickets(eventId: string, quantity = 2) {
       unitPrice: 100_000,
       amount: quantity * 100_000,
       status: 'paid',
+      soldAt: new Date(),
       expiresAt: new Date(Date.now() + 15 * 60_000),
       tokenHash: randomBytes(32).toString('hex'),
       ipKey: randomBytes(32).toString('hex'),
