@@ -23,6 +23,9 @@
 - **[2026-12-11] `ip_key`-ийн давсгүй SHA-256 (LOW).** IPv4 2^32 тул буцаан тайлж болно; серверийн түлхүүртэй HMAC.
 - **[2026-12-11] Утасны oracle (LOW).** `buyer_limit_reached`-ийн `params.remaining` (D-21) нь дугаараар захиалга
   байгаа эсэхийг харуулна. D-21-ийн шийдвэр; өөрчлөх бол хэрэглэгчээс асууна.
+- **[2026-12-11] Төлбөрийн route-ийн хязгаар (security review, p3-invoice).** `POST /public/orders/{token}/payment`
+  IP, token-оор хязгааргүй; захиалга тутам Verify.MN-д нэг нэхэмжлэх (Idempotency-Key) тул зардал хязгаартай, гэхдээ
+  дуудлагын тоо хязгааргүй. Reverse proxy-д IP хязгаар эсвэл app-д per-token single-flight.
 
 ## Completed
 

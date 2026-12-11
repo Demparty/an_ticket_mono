@@ -14,6 +14,14 @@
 - `.clean/` хяналт: ledger-ийн нээлттэй ажлууд «Active work»-д буцав (L1 хугацаа хэтэрсэн); D-08 ба D-20-ийн
   QPay хугацааны хэсэг «Орлогдсон» руу (→ D-24, D-25, D-26); D-03, `context.json`, architecture-ийн төлөв кодтой нийцэв.
 
+### QPay нэхэмжлэх (`p3-invoice`)
+
+- `src/payments/`: `POST /public/orders/{token}/payment` Verify.MN-ээс захиалгын дүнгээр нэхэмжлэх үүсгэнэ
+  (`Idempotency-Key` = захиалгын id), дараагийн дуудлагад хадгалсныг буцаана. Төлөгдсөн эсвэл нөөц нь дууссан
+  захиалгад `409 order_not_payable`; Verify.MN унавал `502`, захиалга хэвээр.
+- Шинэ env: `VERIFY_API_KEY`, `VERIFY_API_URL`, `PUBLIC_API_URL` (production-д түлхүүр ба https хаяг заавал).
+- E2E: нөөцийн хугацааг 1 мс-ээр ухраадаг тестүүд миллисекунд шилжихэд CHECK-д унадаг байсныг засав.
+
 ### Төлбөрийн хүснэгт (`p3-schema`)
 
 - `payment`: захиалга бүрт нэг Verify.MN нэхэмжлэх (`invoice_id` unique), дүн, төлөв (`pending`/`paid`/`mismatch`),

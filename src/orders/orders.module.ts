@@ -7,5 +7,6 @@ import { PublicEventsService } from './services/public-events.service.js';
 @Module({
   controllers: [PublicController],
   providers: [PublicEventsService, OrdersService],
+  exports: [OrdersService],
 })
 export class OrdersModule {}
