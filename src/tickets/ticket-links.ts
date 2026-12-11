@@ -78,6 +78,14 @@ export class TicketLinks {
     return timingSafeEqual(mac, this.mac(id)) ? uuidOf(id) : null;
   }
 
+  /** The ticket id a gate scan names: the QR's ticket page URL or a bare token. */
+  ticketIdOfScan(code: string): string | null {
+    const page = `${this.webUrl}/t/`;
+    return this.ticketIdOf(
+      code.startsWith(page) ? code.slice(page.length) : code,
+    );
+  }
+
   private mac(id: Buffer): Buffer {
     return createHmac('sha256', this.secret)
       .update(id)

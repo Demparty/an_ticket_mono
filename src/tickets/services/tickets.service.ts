@@ -15,7 +15,7 @@ export interface SoldOrder {
 }
 
 /** 7 → 0007 (D-34); past 9999 the number simply grows. */
-const ticketNumber = (n: number) => String(n).padStart(4, '0');
+export const ticketNumber = (n: number) => String(n).padStart(4, '0');
 
 /** Tickets of paid orders (§4, D-33…D-35). */
 @Injectable()
@@ -25,14 +25,14 @@ export class TicketsService {
     private readonly links: TicketLinks,
   ) {}
 
-  /** A ticket as its owner's order page shows it; `usedAt` is filled from phase 5 (check-in). */
+  /** A ticket as its owner's order page shows it. */
   private view(ticket: Ticket) {
     return {
       id: ticket.id,
       number: ticketNumber(ticket.number),
       qrText: this.links.qrText(ticket.id),
       attendeeName: ticket.attendeeName,
-      usedAt: null,
+      usedAt: ticket.usedAt && ulaanbaatarIso(ticket.usedAt),
     };
   }
 
@@ -47,7 +47,7 @@ export class TicketsService {
 
   /**
    * Names or clears one ticket's attendee (D-31), only a ticket of this order: any other id is 404, so an order
-   * link cannot touch another order's tickets.
+   * link cannot touch another order's tickets. After the first entry the name is fixed: 409 `ticket_used`.
    */
   async setAttendeeName(
     orderId: string,
@@ -55,10 +55,17 @@ export class TicketsService {
     attendeeName: string | null,
   ) {
     const named = await this.prisma.ticket.updateMany({
-      where: { id: ticketId, orderId },
-      data: { attendeeName },
+      where: { id: ticketId, orderId, usedAt: null },
+      data: { attendeeName, updatedAt: new Date() },
     });
-    if (named.count === 0) throw new Problem(404, 'not_found');
+    if (named.count === 0) {
+      const ticket = await this.prisma.ticket.findFirst({
+        where: { id: ticketId, orderId },
+      });
+      throw ticket
+        ? new Problem(409, 'ticket_used')
+        : new Problem(404, 'not_found');
+    }
     return this.view(
       await this.prisma.ticket.findUniqueOrThrow({ where: { id: ticketId } }),
     );
