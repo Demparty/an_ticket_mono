@@ -16,9 +16,9 @@
     },
     {
       "id": "p1-schema",
-      "title": "Prisma schema ба эхний migration: event, staff, event_assignment, buyer, order, payment, ticket, ticket_scan, email_job, хүний дээд тооны өөрчлөлтийн түүх",
-      "done_when": "Багтаамж, хүний лимит, нэг удаагийн нэвтрэлтийг хамгаалах constraint/unique index schema-д бий; EVENT-BUSINESS-LOGIC §7-ийн төлөв бүр enum-д бий; migrate deploy хоосон DB дээр ажиллана",
-      "passes": false
+      "title": "Prisma schema ба эхний migration (1-р үеийн хүснэгт, D-16): event, staff, event_assignment, хүний дээд тооны өөрчлөлтийн түүх",
+      "done_when": "CHECK constraint: хаах цаг > нээх цаг, 1 ≤ хүний дээд тоо ≤ багтаамж (багтаамжийг 1-ээс доошгүй байлгана), үнэ > 0, нэр/байршил хоосон биш, ажилтны и-мэйл жижиг үсгээр ба давтагдашгүй; үүрэг enum (admin, checker); e2e буруу мөрийг DB татгалзахыг шалгана; migrate deploy хоосон DB дээр ажиллана",
+      "passes": true
     },
     {
       "id": "p1-openapi",

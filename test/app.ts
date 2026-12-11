@@ -2,6 +2,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test, type TestingModuleBuilder } from '@nestjs/testing';
 import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/app.setup.js';
+import type { PrismaService } from '../src/platform/database/prisma.service.js';
 
 export type TestApp = NestExpressApplication;
 
@@ -26,4 +27,12 @@ export async function createTestApp(
 export function bodyOf<T>(res: { body: unknown }): T {
   // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- see above
   return res.body as T;
+}
+
+/** Empties every table the migrations created, listed from the catalogue so a new table needs no edit here. */
+export async function resetDatabase(prisma: PrismaService) {
+  const [{ tables }] = await prisma.$queryRaw<{ tables: string | null }[]>`
+    SELECT string_agg(quote_ident(tablename), ', ') AS tables FROM pg_tables
+    WHERE schemaname = current_schema() AND tablename <> '_prisma_migrations'`;
+  if (tables) await prisma.$executeRawUnsafe(`TRUNCATE ${tables} CASCADE`);
 }
