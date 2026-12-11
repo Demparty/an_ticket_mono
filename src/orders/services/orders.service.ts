@@ -10,6 +10,8 @@ import { lockEvent } from '../../events/services/events.service.js';
 import { seatHolding } from '../../events/services/seats.js';
 import { checkHold, HOLD_MS, maskEmail, maskPhone } from '../order-rules.js';
 
+/** Tokens are 43 characters; anything far longer names no order. */
+const MAX_TOKEN_LENGTH = 128;
 const IP_WINDOW_MS = 10 * 60 * 1000;
 const IP_MAX_ORDERS = 5;
 // Columns are PostgreSQL integer.
@@ -97,12 +99,18 @@ export class OrdersService {
 
   /** 404 for any token that names no order; the token is never logged or stored. */
   async getByToken(token: string) {
+    return orderView(await this.findByToken(token));
+  }
+
+  /** The order behind a private link, or 404. */
+  async findByToken(token: string) {
+    if (token.length > MAX_TOKEN_LENGTH) throw new Problem(404, 'not_found');
     const order = await this.prisma.order.findUnique({
       where: { tokenHash: sha256(token) },
       include: { event: true },
     });
     if (!order) throw new Problem(404, 'not_found');
-    return orderView(order);
+    return order;
   }
 }
 
