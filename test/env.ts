@@ -1,4 +1,4 @@
-import { generateKeyPairSync } from 'node:crypto';
+import { generateKeyPairSync, randomBytes } from 'node:crypto';
 import { inject } from 'vitest';
 
 // In a worker, the database global-setup checked wins.
@@ -25,6 +25,8 @@ process.env.DATABASE_URL = testDatabaseUrl;
 // The frontend origin the suites send; any other origin must be refused.
 export const TEST_ORIGIN = 'https://ticket.test';
 process.env.CORS_ORIGINS = TEST_ORIGIN;
+// A throwaway ticket-link secret: links never outlive the run.
+process.env.TICKET_TOKEN_SECRET ||= randomBytes(32).toString('base64url');
 // A throwaway signing key unless .env names one; tokens never outlive the run.
 process.env.JWT_PRIVATE_KEY ||= generateKeyPairSync('ed25519')
   .privateKey.export({ type: 'pkcs8', format: 'der' })

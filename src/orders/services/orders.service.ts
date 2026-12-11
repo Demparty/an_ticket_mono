@@ -25,8 +25,10 @@ const IP_MAX_ORDERS = 5;
 // Columns are PostgreSQL integer.
 const MAX_AMOUNT = 2_147_483_647;
 
-/** An order as its private link shows it (D-23): contact details masked. */
-function orderView(order: Order & { event: Event }) {
+type TicketView = Awaited<ReturnType<TicketsService['forOrder']>>[number];
+
+/** An order as its private link shows it (D-23): contact details masked; its tickets once paid. */
+function orderView(order: Order & { event: Event }, tickets: TicketView[]) {
   return {
     id: order.id,
     event: {
@@ -47,6 +49,7 @@ function orderView(order: Order & { event: Event }) {
     status: order.status,
     expiresAt: ulaanbaatarIso(order.expiresAt),
     createdAt: ulaanbaatarIso(order.createdAt),
+    tickets,
   };
 }
 
@@ -98,7 +101,7 @@ export class OrdersService {
         include: { event: true },
       });
     });
-    return { token, order: orderView(order) };
+    return { token, order: orderView(order, []) };
   }
 
   /**
@@ -173,7 +176,8 @@ export class OrdersService {
 
   /** 404 for any token that names no order; the token is never logged or stored. */
   async getByToken(token: string) {
-    return orderView(await this.findByToken(token));
+    const order = await this.findByToken(token);
+    return orderView(order, await this.tickets.forOrder(order.id));
   }
 
   /** The order behind a private link, or 404. */

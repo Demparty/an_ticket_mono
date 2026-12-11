@@ -44,7 +44,7 @@
     "test_database": "TEST_DATABASE_URL must name a database ending in _test",
     "api_contract": "openapi/openapi.yaml",
     "local_database": "PostgreSQL over TCP (localhost:5432); the Unix socket is blocked in the Claude Code sandbox",
-    "env": ".env.example; src/app.env.ts runs every env rule at boot (DATABASE_URL, PORT, CORS_ORIGINS, TRUST_PROXY, API_DOCS, JWT_PRIVATE_KEY, VERIFY_API_KEY, VERIFY_API_URL, PUBLIC_API_URL, VERIFY_WEBHOOK_SECRET) and names all broken ones at once"
+    "env": ".env.example; src/app.env.ts runs every env rule at boot (DATABASE_URL, PORT, CORS_ORIGINS, TRUST_PROXY, API_DOCS, JWT_PRIVATE_KEY, VERIFY_API_KEY, VERIFY_API_URL, PUBLIC_API_URL, VERIFY_WEBHOOK_SECRET, TICKET_TOKEN_SECRET, PUBLIC_WEB_URL) and names all broken ones at once"
   },
   "source_roots": [
     "src"

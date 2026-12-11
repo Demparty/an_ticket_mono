@@ -13,6 +13,7 @@ import type {
 } from '../src/payments/verify-mn.js';
 import { HoldExpiry } from '../src/payments/services/hold-expiry.service.js';
 import { VerifyMn } from '../src/payments/verify-mn.js';
+import { TicketLinks } from '../src/tickets/ticket-links.js';
 import { bodyOf, createTestApp, resetDatabase, type TestApp } from './app.js';
 
 /** Verify.MN as the tests need it: counts calls, answers one invoice per Idempotency-Key, or fails on demand. */
@@ -526,5 +527,62 @@ describe('tickets on payment (p4-issue)', () => {
     await callback(short).expect(204);
     expect(await ticketsOf(open.order.id)).toHaveLength(0);
     expect(await ticketsOf(short)).toHaveLength(0);
+  });
+
+  it('shows each ticket on the paid order page with its own QR, none before (p4-view)', async () => {
+    const eventId = await openEvent();
+    const { token, order } = await reservedOrder(eventId, '99112233', 20);
+    const before = await request(server).get(`/v1/public/orders/${token}`);
+    expect(before.body).toMatchObject({ data: { tickets: [] } });
+    await pay(token).expect(200);
+    verifyMn.states.set(`inv-${order.id}`, {
+      status: 'PAID',
+      amount: 20 * 50_000,
+      paidAt: new Date(),
+    });
+    await callback(order.id).expect(204);
+    const page = await request(server)
+      .get(`/v1/public/orders/${token}`)
+      .expect(200);
+    const { tickets } = bodyOf<{
+      data: {
+        tickets: { number: string; qrText: string; attendeeName: null }[];
+      };
+    }>(page).data;
+    expect(tickets.map((t) => t.number)).toEqual(
+      Array.from({ length: 20 }, (_, i) => String(i + 1).padStart(4, '0')),
+    );
+    expect(new Set(tickets.map((t) => t.qrText)).size).toBe(20);
+    expect(tickets[0]).toMatchObject({ attendeeName: null, usedAt: null });
+    expect(tickets[0].qrText).toMatch(
+      /^http:\/\/localhost:5173\/t\/[\w-]{44}$/,
+    );
+  });
+
+  it('shows a guest only the ticket its link names, and 404 for a forged link (p4-view)', async () => {
+    const eventId = await openEvent();
+    const id = await paidInvoice(eventId, '99112233', 2);
+    await callback(id).expect(204);
+    const tickets = await ticketsOf(id);
+    const guestToken = (ticketId: string) =>
+      app.get(TicketLinks).token(ticketId);
+    const guest = await request(server)
+      .get(`/v1/public/tickets/${guestToken(tickets[1].id)}`)
+      .expect(200);
+    // Only this ticket: no id, buyer, order or sibling tickets.
+    expect(guest.body).toEqual({
+      data: {
+        number: '0002',
+        qrText: expect.stringMatching(/\/t\/[\w-]{44}$/) as unknown,
+        attendeeName: null,
+        usedAt: null,
+        event: expect.objectContaining({ id: eventId }) as unknown,
+      },
+    });
+    const real = guestToken(tickets[0].id);
+    const forged =
+      real.slice(0, 40) + (real[40] === 'A' ? 'B' : 'A') + real.slice(41);
+    for (const bad of [forged, 'nope', 'x'.repeat(200)])
+      await request(server).get(`/v1/public/tickets/${bad}`).expect(404);
   });
 });
