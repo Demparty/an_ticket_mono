@@ -2,6 +2,7 @@ import type { NestApplicationOptions } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { appLogger, configureApp, listenPort } from './app.setup.js';
+import { apiDocsEnabled, setupApiDocs } from './docs/api-docs.js';
 
 try {
   process.loadEnvFile('.env');
@@ -20,5 +21,6 @@ const app = await NestFactory.create<NestExpressApplication>(
   options,
 );
 configureApp(app);
+if (apiDocsEnabled()) setupApiDocs(app);
 app.enableShutdownHooks();
 await app.listen(port);

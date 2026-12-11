@@ -5,6 +5,13 @@
 
 ## 2026-12-11
 
+### Swagger docs сайт (`p1-docs`)
+
+- `/api/docs`: `openapi.yaml`-ийг `an_erp_backend`-ийн загвараар харуулна; бүлэг бүрийн гэрээг JSON-оор татна
+  (`/api/docs-json/<module>`), `docs/README.md`-д бүртгэсэн баримтууд guide болж харагдана.
+- Production-д `API_DOCS=on`-гүй бол унтраастай. Шинэ dependency: `@nestjs/swagger`, `js-yaml`.
+- Deploy: migration байхгүй. Шинэ env (заавал биш): `API_DOCS`.
+
 ### Төслийн мэдлэг ба skill-ийн чиглэл
 
 - `.clean/` дахин зохион байгуулагдав: шийдвэрүүд D-01…D-15, модулийн хүснэгт хэрэгжсэн эсэхтэй.

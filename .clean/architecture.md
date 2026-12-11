@@ -10,6 +10,7 @@
 | `src/main.ts`, `src/app.setup.ts`, `src/app.env.ts`, `src/app.module.ts` | Асаах: env шалгалт, middleware, CORS, `/v1` prefix, алдааны filter. `configureApp` main ба e2e хоёуланд нэг |
 | `src/<module>/` | NestJS feature module: `controllers/`, `services/`, `dto/`; дүрэм ба `*.module.ts` модулийн root-д |
 | `src/platform/` | Бизнес модуль нэрлэхгүй framework glue (доор) |
+| `src/docs/` | `/api/docs` Swagger сайт (D-14): `openapi.yaml` ба `docs/README.md`-ийн guide-ийг харуулна; `main.ts` холбоно, `app.env.ts` `API_DOCS`-ийг шалгана; бизнес модуль нэрлэхгүй |
 | `src/generated/` | `pnpm prisma:generate`-ийн гаралт; git-д орохгүй, гараар засахгүй |
 | `prisma/` | Schema, forward-only migration |
 | `openapi/openapi.yaml` | `/v1` гэрээ; кодоос өмнө өөрчлөгдөнө |
@@ -33,6 +34,7 @@
 |---|---|---|---|
 | `platform` | framework glue | — | ✅ |
 | `health` | `/health`, `/version` | platform | ✅ |
+| `docs` | `/api/docs` сайт, бүлгээр татах гэрээ, guide | platform (`main.ts`, `app.env.ts` л дууддаг) | ✅ |
 | `auth` | ажилтны нэвтрэлт, JWT, админ/шалгагч үүрэг, EVENT-ийн томилгоо | platform | ⬜ 1-р үе |
 | `events` | EVENT тохиргоо: огноо, багтаамж, захиалгын цонх, үнэ, хүний дээд тоо | platform, auth | ⬜ 1-р үе |
 | `orders` | захиалагч таних, захиалга, нөөц, хүний лимит, захиалагчийн холбоос | platform, events | ⬜ 2-р үе |

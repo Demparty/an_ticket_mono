@@ -54,9 +54,10 @@
 - **D-13 `x-permission` нь үүргийн жагсаалт** (2026-12-11): `[admin]`, `[admin, checker]` эсвэл нийтийн бол `null`.
   ERP-ийн нарийн permission key, scope мод энд хэрэггүй: хоёр үүрэг ба EVENT-ийн томилгоо. Spectral бүх operation-д
   шаардана.
-- **D-14 Swagger docs UI-г backend үйлчилнэ; rate limit, outbox хойшилсон** (2026-12-11). Docs UI-г энэ backend
-  `openapi.yaml`-аас ERP-ийн docs хуудас шиг үйлчилнэ, харагдацыг `ui-ux-pro-max`-аар (D-15); хэзээ хийхийг
-  roadmap-д. Rate limit нийтийн захиалга, төлбөрийн route-тэй (2-3-р үе), outbox и-мэйлтэй (4-р үе) хамт нэмэгдэнэ.
+- **D-14 Swagger docs сайтыг backend үйлчилнэ; rate limit, outbox хойшилсон** (2026-12-11). `/api/docs` нь
+  `openapi.yaml`-ийг гараар бичсэн хэвээр нь харуулна (кодоос үүсгэхгүй), ERP-ийн `src/docs/` загвараар; харагдацын
+  өөрчлөлтийг `ui-ux-pro-max`-аар (D-15). Production-д `API_DOCS=on`-гүй бол унтраастай: нэвтрэлтгүйгээр бүх гэрээг
+  нийтэлнэ; асаасан ч `docs/README.md`-ийн guide бүгд `internal` тул харагдахгүй. Rate limit нийтийн захиалга, төлбөрийн route-тэй (2-3-р үе), outbox и-мэйлтэй (4-р үе) хамт нэмэгдэнэ.
 
 ### Ажлын арга
 

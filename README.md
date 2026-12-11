@@ -17,6 +17,9 @@ pnpm prisma:deploy
 pnpm start:dev                                  # http://localhost:4000/v1/health
 ```
 
+API баримт: http://localhost:4000/api/docs (гэрээ JSON-оор `/api/docs-json`). Production-д `API_DOCS=on`-гүй бол
+унтраастай; сайт `openapi/` ба `docs/`-ийг уншдаг тул процессыг repo-ийн root-оос ажиллуулна.
+
 ## Шалгалт
 
 `pnpm verify` нь Prisma generate, typecheck, oxlint, strict ESLint, OpenAPI lint (Spectral), format, unit ба e2e
