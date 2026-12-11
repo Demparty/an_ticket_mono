@@ -8,7 +8,13 @@ import { ulaanbaatarIso } from '../../platform/time/ulaanbaatar.js';
 import type { OrderInput } from '../dto/order.dto.js';
 import { lockEvent } from '../../events/services/events.service.js';
 import { seatHolding } from '../../events/services/seats.js';
-import { checkHold, HOLD_MS, maskEmail, maskPhone } from '../order-rules.js';
+import {
+  checkHold,
+  HOLD_MS,
+  latePaymentFits,
+  maskEmail,
+  maskPhone,
+} from '../order-rules.js';
 
 /** Tokens are 43 characters; anything far longer names no order. */
 const MAX_TOKEN_LENGTH = 128;
@@ -58,21 +64,14 @@ export class OrdersService {
       await checkIpLimit(tx, ipKey);
       const event = await lockEvent(tx, eventId);
       const now = new Date();
-      const taken = (where: object) =>
-        tx.order
-          .aggregate({
-            where: { eventId, ...seatHolding(now), ...where },
-            _sum: { quantity: true },
-          })
-          .then((r) => r._sum.quantity ?? 0);
       checkHold({
         now,
         salesOpenAt: event.salesOpenAt,
         salesCloseAt: event.salesCloseAt,
         capacity: event.capacity,
         buyerLimit: event.buyerLimit,
-        seatsTaken: await taken({}),
-        buyerTaken: await taken({ phone: input.phone }),
+        seatsTaken: await heldSeats(tx, eventId, now),
+        buyerTaken: await heldSeats(tx, eventId, now, input.phone),
         quantity: input.quantity,
       });
       const amount = input.quantity * event.price;
@@ -97,6 +96,41 @@ export class OrdersService {
     return { token, order: orderView(order) };
   }
 
+  /**
+   * Sells a paid order inside the payment's transaction (§7): a running hold already owns its seats; a lapsed
+   * one gets them only if seats and the buyer's limit still allow (D-26). False → the payment goes to
+   * reconciliation and the order is left as it is.
+   */
+  async markPaid(tx: Prisma.TransactionClient, orderId: string) {
+    const { eventId } = await tx.order.findUniqueOrThrow({
+      where: { id: orderId },
+      select: { eventId: true },
+    });
+    // Read under the EVENT lock, so a parallel order or expiry counts this one.
+    const event = await lockEvent(tx, eventId);
+    const order = await tx.order.findUniqueOrThrow({ where: { id: orderId } });
+    const now = new Date();
+    if (order.status === 'paid') return false;
+    const holding = order.status === 'reserved' && order.expiresAt > now;
+    if (
+      !holding &&
+      !latePaymentFits({
+        quantity: order.quantity,
+        capacity: event.capacity,
+        buyerLimit: event.buyerLimit,
+        seatsTaken: await heldSeats(tx, eventId, now),
+        buyerTaken: await heldSeats(tx, eventId, now, order.phone),
+      })
+    )
+      return false;
+    // Guarded: a writer that skipped the EVENT lock cannot be overwritten unseen.
+    const sold = await tx.order.updateMany({
+      where: { id: orderId, status: order.status },
+      data: { status: 'paid' },
+    });
+    return sold.count === 1;
+  }
+
   /** 404 for any token that names no order; the token is never logged or stored. */
   async getByToken(token: string) {
     return orderView(await this.findByToken(token));
@@ -112,6 +146,21 @@ export class OrdersService {
     if (!order) throw new Problem(404, 'not_found');
     return order;
   }
+}
+
+/** Seats paid or under a valid hold in the EVENT, or only this phone's when given. */
+function heldSeats(
+  tx: Prisma.TransactionClient,
+  eventId: string,
+  now: Date,
+  phone?: string,
+) {
+  return tx.order
+    .aggregate({
+      where: { eventId, ...seatHolding(now), ...(phone ? { phone } : {}) },
+      _sum: { quantity: true },
+    })
+    .then((r) => r._sum.quantity ?? 0);
 }
 
 /**

@@ -26,6 +26,12 @@
 - **[2026-12-11] Төлбөрийн route-ийн хязгаар (security review, p3-invoice).** `POST /public/orders/{token}/payment`
   IP, token-оор хязгааргүй; захиалга тутам Verify.MN-д нэг нэхэмжлэх (Idempotency-Key) тул зардал хязгаартай, гэхдээ
   дуудлагын тоо хязгааргүй. Reverse proxy-д IP хязгаар эсвэл app-д per-token single-flight.
+- **[2026-12-11] Тулгалтын дохио (MEDIUM, security review, p3-callback).** `mismatch` төлбөр болон захиалгын
+  өөр нэхэмжлэх төлөгдсөн нь одоохондоо зөвхөн `warn` log («needs reconciliation»). `p3-reconcile` гартал энэ мөрөнд
+  alert тавина. Мөн: хүчинтэй гарын үсэгтэй callback 5 минут дотор давтагдвал pending үед Verify.MN-ийг дахин асууна
+  (хязгааргүй); production-ийн `VERIFY_WEBHOOK_SECRET`-д доод урт байхгүй (LOW).
+- **[2026-12-11] Callback ба reverse proxy (deploy).** Гарын үсэг `req.originalUrl` (хүлээн авсан зам, encode хэвээр
+  query) дээр шалгагдана. Proxy замын угтварыг хасах эсвэл query-г дахин encode хийвэл бүх callback `401` болно.
 
 ## Completed
 

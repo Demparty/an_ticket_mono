@@ -54,7 +54,7 @@
       "id": "p3-callback",
       "title": "Callback (D-28): HMAC шалгах, GET invoice-оор тулгах, захиалгыг paid болгох; хоцорсон төлбөр (D-26); дүн зөрвөл mismatch",
       "done_when": "e2e: буруу гарын үсэг 401; давтан ба зэрэг callback нэг бүртгэл; хоцорсон төлбөр суудал байхад paid, үгүй бол mismatch; буцах URL дангаараа paid болгохгүй",
-      "passes": false
+      "passes": true
     },
     {
       "id": "p3-expiry",

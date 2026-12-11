@@ -2,7 +2,15 @@ import type { Server } from 'node:http';
 import request from 'supertest';
 import { PrismaService } from '../src/platform/database/prisma.service.js';
 import { Problem } from '../src/platform/problems/problem.js';
-import type { Invoice, InvoiceRequest } from '../src/payments/verify-mn.js';
+import {
+  CallbackSignature,
+  signCallback,
+} from '../src/payments/callback-signature.js';
+import type {
+  Invoice,
+  InvoiceRequest,
+  InvoiceStatus,
+} from '../src/payments/verify-mn.js';
 import { VerifyMn } from '../src/payments/verify-mn.js';
 import { bodyOf, createTestApp, resetDatabase, type TestApp } from './app.js';
 
@@ -10,6 +18,8 @@ import { bodyOf, createTestApp, resetDatabase, type TestApp } from './app.js';
 class FakeVerifyMn {
   calls: InvoiceRequest[] = [];
   failing = false;
+  /** What GET /qpay/invoices/{id} answers; an unknown invoice is OPEN. */
+  states = new Map<string, InvoiceStatus>();
 
   createInvoice(req: InvoiceRequest): Promise<Invoice> {
     this.calls.push(req);
@@ -23,7 +33,21 @@ class FakeVerifyMn {
       expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
     });
   }
+
+  getInvoice(invoiceId: string): Promise<InvoiceStatus> {
+    if (this.failing)
+      return Promise.reject(new Problem(502, 'upstream_unavailable'));
+    return Promise.resolve(
+      this.states.get(invoiceId) ?? {
+        status: 'OPEN',
+        amount: 150_000,
+        paidAt: null,
+      },
+    );
+  }
 }
+
+const SECRET = 'test-callback-secret';
 
 let app: TestApp;
 let server: Server;
@@ -33,7 +57,11 @@ let ip = 0;
 
 beforeAll(async () => {
   app = await createTestApp((b) =>
-    b.overrideProvider(VerifyMn).useValue(verifyMn),
+    b
+      .overrideProvider(VerifyMn)
+      .useValue(verifyMn)
+      .overrideProvider(CallbackSignature)
+      .useValue(new CallbackSignature([SECRET])),
   );
   server = app.getHttpServer();
   prisma = app.get(PrismaService);
@@ -42,33 +70,39 @@ beforeEach(async () => {
   await resetDatabase(prisma);
   verifyMn.calls = [];
   verifyMn.failing = false;
+  verifyMn.states.clear();
 });
 afterAll(() => app.close());
 
 const HOUR = 60 * 60 * 1000;
 
-/** A fresh reserved order through the API; returns its token and id. */
-async function reservedOrder() {
+async function openEvent(capacity = 100) {
   const now = Date.now();
   const event = await prisma.event.create({
     data: {
       name: 'Шинэ жил 2027',
       location: 'Төв цэнгэлдэх',
-      capacity: 100,
+      capacity,
+      buyerLimit: Math.min(capacity, 20),
       price: 50_000,
       startsAt: new Date(now + 48 * HOUR),
       salesOpenAt: new Date(now - HOUR),
       salesCloseAt: new Date(now + 24 * HOUR),
     },
   });
+  return event.id;
+}
+
+/** A fresh reserved order for 3 seats through the API; returns its token and id. */
+async function reservedOrder(eventId?: string, phone = '99112233') {
   const res = await request(server)
-    .post(`/v1/public/events/${event.id}/orders`)
+    .post(`/v1/public/events/${eventId ?? (await openEvent())}/orders`)
     .set('X-Forwarded-For', `10.1.0.${String(++ip % 250)}`)
     .send({
       lastName: 'Бат',
       firstName: 'Дорж',
       email: 'bat@example.mn',
-      phone: '99112233',
+      phone,
       quantity: 3,
     })
     .expect(201);
@@ -151,5 +185,188 @@ describe('POST /public/orders/{token}/payment (p3-invoice)', () => {
     expect(kept.status).toBe('reserved');
     verifyMn.failing = false;
     await pay(token).expect(200);
+  });
+});
+
+/** Verify.MN's GET callback for the order's invoice, signed with `secret` at `t` (unix seconds). */
+function callback(
+  orderId: string,
+  {
+    secret = SECRET,
+    t = Math.floor(Date.now() / 1000),
+    invoiceId = `inv-${orderId}`,
+  } = {},
+) {
+  const url = `/v1/payments/verify-mn/callback?order=${orderId}&invoiceId=${encodeURIComponent(invoiceId)}&status=PAID&amount=150000&paidAt=2026-12-11T10%3A00%3A00%2B08%3A00`;
+  const s = signCallback(secret, String(t), url).toString('hex');
+  return request(server)
+    .get(url)
+    .set('x-verify-signature', `t=${String(t)},s=${s}`);
+}
+
+/** An order with its invoice created, and Verify.MN reporting it paid for `amount`. */
+async function invoicedOrder(
+  eventId?: string,
+  phone?: string,
+  amount = 150_000,
+) {
+  const { token, order } = await reservedOrder(eventId, phone);
+  await pay(token).expect(200);
+  verifyMn.states.set(`inv-${order.id}`, {
+    status: 'PAID',
+    amount,
+    paidAt: new Date(),
+  });
+  return { token, id: order.id };
+}
+
+const statusOf = async (orderId: string) => ({
+  order: (await prisma.order.findUniqueOrThrow({ where: { id: orderId } }))
+    .status,
+  payment: (await prisma.payment.findUniqueOrThrow({ where: { orderId } }))
+    .status,
+});
+
+/** Moves the order's hold into the past, as if the buyer paid after it lapsed. */
+const lapse = (orderId: string) =>
+  prisma.order.update({
+    where: { id: orderId },
+    data: {
+      expiresAt: new Date(Date.now() - 1000),
+      createdAt: new Date(Date.now() - 2000),
+    },
+  });
+
+describe('GET /payments/verify-mn/callback (p3-callback)', () => {
+  it('refuses a wrong, stale or missing signature and changes nothing', async () => {
+    const { token, id } = await invoicedOrder();
+    for (const res of [
+      await callback(id, { secret: 'other' }),
+      await callback(id, { t: Math.floor(Date.now() / 1000) - 6 * 60 }),
+      await request(server).get(
+        `/v1/payments/verify-mn/callback?order=${id}&invoiceId=inv-${id}`,
+      ),
+    ]) {
+      expect(res.status).toBe(401);
+      expect(res.body).toMatchObject({ code: 'invalid_signature' });
+    }
+    // Neither a bad callback nor the buyer returning to the site marks the order paid.
+    const view = await request(server).get(`/v1/public/orders/${token}`);
+    expect(view.body).toMatchObject({ data: { status: 'reserved' } });
+    expect(await statusOf(id)).toEqual({
+      order: 'reserved',
+      payment: 'pending',
+    });
+  });
+
+  it('marks the order paid once, however many callbacks arrive and together', async () => {
+    const { id } = await invoicedOrder();
+    const results = await Promise.all([
+      callback(id),
+      callback(id),
+      callback(id),
+    ]);
+    expect(results.map((r) => r.status)).toEqual([204, 204, 204]);
+    const first = await prisma.payment.findUniqueOrThrow({
+      where: { orderId: id },
+    });
+    expect(first).toMatchObject({ status: 'paid', paidAmount: 150_000 });
+    await callback(id).expect(204);
+    const again = await prisma.payment.findUniqueOrThrow({
+      where: { orderId: id },
+    });
+    expect(again.updatedAt).toEqual(first.updatedAt);
+    expect(await statusOf(id)).toEqual({ order: 'paid', payment: 'paid' });
+  });
+
+  it('trusts Verify.MN over the query: OPEN changes nothing and asks for a retry', async () => {
+    const { id } = await invoicedOrder();
+    verifyMn.states.delete(`inv-${id}`);
+    await callback(id).expect(502);
+    expect(await statusOf(id)).toEqual({
+      order: 'reserved',
+      payment: 'pending',
+    });
+  });
+
+  it('sends another amount to reconciliation and leaves the order', async () => {
+    const { id } = await invoicedOrder(undefined, undefined, 100_000);
+    await callback(id).expect(204);
+    expect(await statusOf(id)).toEqual({
+      order: 'reserved',
+      payment: 'mismatch',
+    });
+    expect(
+      (await prisma.payment.findUniqueOrThrow({ where: { orderId: id } }))
+        .paidAmount,
+    ).toBe(100_000);
+  });
+
+  it('sells a late payment while seats remain (D-26), also after the order expired', async () => {
+    const lapsed = await invoicedOrder();
+    await lapse(lapsed.id);
+    await callback(lapsed.id).expect(204);
+    expect(await statusOf(lapsed.id)).toEqual({
+      order: 'paid',
+      payment: 'paid',
+    });
+    const expired = await invoicedOrder();
+    await lapse(expired.id);
+    await prisma.order.update({
+      where: { id: expired.id },
+      data: { status: 'expired' },
+    });
+    await callback(expired.id).expect(204);
+    expect(await statusOf(expired.id)).toEqual({
+      order: 'paid',
+      payment: 'paid',
+    });
+  });
+
+  it('sends a late payment to reconciliation when its seats were sold meanwhile', async () => {
+    const eventId = await openEvent(3);
+    const late = await invoicedOrder(eventId);
+    await lapse(late.id);
+    await reservedOrder(eventId, '88112233');
+    await callback(late.id).expect(204);
+    expect(await statusOf(late.id)).toEqual({
+      order: 'reserved',
+      payment: 'mismatch',
+    });
+  });
+
+  it('sells a late payment when its seats exactly fit, not past the phone limit (D-26)', async () => {
+    const fits = await openEvent(6);
+    const late = await invoicedOrder(fits);
+    await lapse(late.id);
+    await reservedOrder(fits, '88112233');
+    await callback(late.id).expect(204);
+    expect(await statusOf(late.id)).toEqual({ order: 'paid', payment: 'paid' });
+    const limited = await openEvent(10);
+    await prisma.event.update({
+      where: { id: limited },
+      data: { buyerLimit: 3 },
+    });
+    const overLimit = await invoicedOrder(limited);
+    await lapse(overLimit.id);
+    await reservedOrder(limited);
+    await callback(overLimit.id).expect(204);
+    expect(await statusOf(overLimit.id)).toEqual({
+      order: 'reserved',
+      payment: 'mismatch',
+    });
+  });
+
+  it('takes another invoice of the order without paying it, 404 for an unknown order, 502 when Verify.MN is down', async () => {
+    const { id } = await invoicedOrder();
+    await callback(id, { invoiceId: 'inv-other' }).expect(204);
+    await callback('not-a-uuid', { invoiceId: 'x' }).expect(404);
+    await callback('00000000-0000-7000-8000-000000000000').expect(404);
+    verifyMn.failing = true;
+    await callback(id).expect(502);
+    expect(await statusOf(id)).toEqual({
+      order: 'reserved',
+      payment: 'pending',
+    });
   });
 });

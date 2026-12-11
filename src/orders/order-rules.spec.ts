@@ -1,6 +1,7 @@
 import { Problem } from '../platform/problems/problem.js';
 import {
   checkHold,
+  latePaymentFits,
   maskEmail,
   maskPhone,
   normalizePhone,
@@ -89,5 +90,24 @@ describe('checkHold', () => {
       'sales_not_open',
     );
     expect(codeOf({ now: open.salesCloseAt })).toBe('sales_closed');
+  });
+});
+
+describe('latePaymentFits (D-26)', () => {
+  const late = {
+    quantity: 3,
+    capacity: 10,
+    buyerLimit: 5,
+    seatsTaken: 7,
+    buyerTaken: 2,
+  };
+
+  it('fits exactly at the seats and the buyer limit', () => {
+    expect(latePaymentFits(late)).toBe(true);
+  });
+
+  it('does not fit one seat or one ticket over', () => {
+    expect(latePaymentFits({ ...late, seatsTaken: 8 })).toBe(false);
+    expect(latePaymentFits({ ...late, buyerTaken: 3 })).toBe(false);
   });
 });

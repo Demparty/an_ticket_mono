@@ -58,3 +58,14 @@ export function checkHold(r: HoldRequest) {
   if (r.quantity > r.capacity - r.seatsTaken)
     throw new Problem(409, 'sold_out');
 }
+
+/** Counted now; the late order's lapsed hold is not among the seats taken. */
+export type LatePayment = Pick<
+  HoldRequest,
+  'quantity' | 'capacity' | 'buyerLimit' | 'seatsTaken' | 'buyerTaken'
+>;
+
+/** D-26: a payment after the hold lapsed takes its seats only if they and the buyer's limit still allow it. */
+export const latePaymentFits = (p: LatePayment) =>
+  p.quantity <= p.capacity - p.seatsTaken &&
+  p.quantity <= p.buyerLimit - p.buyerTaken;

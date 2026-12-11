@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Problem } from '../platform/problems/problem.js';
-import { parseInvoice, VerifyMn } from './verify-mn.js';
+import { parseInvoice, parseInvoiceStatus, VerifyMn } from './verify-mn.js';
 
 const invoice = {
   invoiceId: 'inv_1',
@@ -165,5 +165,61 @@ describe('parseInvoice', () => {
     expect(() => parseInvoice({ ...invoice, expiresAt: 'soon' })).toThrow(
       Problem,
     );
+  });
+});
+
+describe('VerifyMn.getInvoice', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('asks for the invoice by its encoded id and reads its state', async () => {
+    const fetchMock = vi.fn<
+      (url: string, init: RequestInit) => Promise<Response>
+    >(() =>
+      Promise.resolve(
+        new Response(
+          JSON.stringify({
+            invoiceId: 'inv/1',
+            status: 'PAID',
+            amount: 200_000,
+            paidAt: '2026-12-11T10:00:00+08:00',
+          }),
+        ),
+      ),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    const state = await new VerifyMn(
+      'vrf_test',
+      'https://api.example',
+      null,
+    ).getInvoice('inv/1');
+    expect(fetchMock.mock.calls[0][0]).toBe(
+      'https://api.example/qpay/invoices/inv%2F1',
+    );
+    expect(fetchMock.mock.calls[0][1].method).toBe('GET');
+    expect(state).toEqual({
+      status: 'PAID',
+      amount: 200_000,
+      paidAt: new Date('2026-12-11T02:00:00Z'),
+    });
+  });
+});
+
+describe('parseInvoiceStatus', () => {
+  it('reads OPEN without paidAt', () => {
+    expect(
+      parseInvoiceStatus({ status: 'OPEN', amount: 1, paidAt: null }),
+    ).toEqual({ status: 'OPEN', amount: 1, paidAt: null });
+  });
+
+  it('refuses PAID without paidAt, an unknown state, or a bad amount', () => {
+    for (const body of [
+      { status: 'PAID', amount: 1, paidAt: null },
+      { status: 'PAID', amount: 1, paidAt: 'soon' },
+      { status: 'CANCELLED', amount: 1 },
+      { status: 'OPEN', amount: '1' },
+      { status: 'OPEN', amount: 0 },
+      null,
+    ])
+      expect(() => parseInvoiceStatus(body)).toThrow(Problem);
   });
 });

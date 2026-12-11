@@ -1,6 +1,7 @@
 import { corsOrigins, listenPort, trustedProxies } from './app.setup.js';
 import { AccessTokens } from './auth/access-token.js';
 import { apiDocsEnabled } from './docs/api-docs.js';
+import { CallbackSignature } from './payments/callback-signature.js';
 import { VerifyMn } from './payments/verify-mn.js';
 
 /**
@@ -18,6 +19,7 @@ const ENV_RULES: ((env: NodeJS.ProcessEnv) => unknown)[] = [
   apiDocsEnabled,
   (env) => AccessTokens.fromEnv(env),
   (env) => VerifyMn.fromEnv(env),
+  (env) => CallbackSignature.fromEnv(env),
 ];
 
 /** ConfigModule's validate hook: returns the environment unchanged, or throws every broken rule at once. */
