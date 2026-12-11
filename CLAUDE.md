@@ -24,29 +24,43 @@ NestJS, Prisma, PostgreSQL, гараар бичсэн OpenAPI 3.1. Frontend ту
 
 ## Ажлын мөчлөг
 
-1. **Чиглэл ав**: `git status`, `git log --oneline -10`, changelog-ийн сүүлийн өдөр, `docs/tasks.json`-ийн `passes: false` эхний ажил.
-2. **Шийдвэр шалга**: ажил [EVENT-BUSINESS-LOGIC.md §8](docs/EVENT-BUSINESS-LOGIC.md#8-нээлттэй-шийдвэр)-ийн
+1. **Чиглэл ав**: `git status`, `git log --oneline -10`, changelog-ийн сүүлийн өдөр, `docs/tasks.json`.
+2. **Суурь шалга**: эхлэхээс өмнө `pnpm verify` ногоон эсэхийг мэд. Улаан бол эхлээд засах эсвэл
+   хэрэглэгчид мэдэгдэнэ; шинэ ажлыг эвдэрсэн суурин дээр овоолохгүй.
+3. **Нэг ажил**: `tasks.json`-ийн `passes: false` эхний ажил, эсвэл хэрэглэгчийн өгсөн нэг ажил.
+   Ажил бүрийг кодоос өмнө `tasks.json`-д `id`, `title`, `done_when`, `passes: false`-ээр бүртгэ.
+   Замдаа олдсон бусад асуудлыг roadmap (бүтээгдэхүүн) эсвэл `.clean/ledger.md` (cleanup)-д бичээд үргэлжлүүл.
+4. **Шийдвэр шалга**: ажил [EVENT-BUSINESS-LOGIC.md §8](docs/EVENT-BUSINESS-LOGIC.md#8-нээлттэй-шийдвэр)-ийн
    эцэслээгүй асуултаас хамаарвал эхлүүлэхгүй, хэрэглэгчээс асуу. Хариултыг §8 ба `decisions.md`-д бич.
-   Домэйн, API, library-ийн асуултыг `mattpocock-skills:research`-аар судалж, төлөвлөгөөг кодоос өмнө
-   `mattpocock-skills:grilling`-ээр шалга.
-3. **Нэг ажил**: кодоос өмнө `tasks.json`-д `id`, `title`, `done_when`, `passes: false`-ээр бүртгэ.
-4. **Гэрээ эхэлж**: route, field өөрчлөгдөх бол OpenAPI-г эхэлж, дараа нь код. Гэрээг эвдэх өөрчлөлтийг frontend-д мэдэгдэнэ.
-5. **Жинхэнэ замаар батал**: суудал, лимит, төлбөрийн idempotency, QR нэг удаа гэх дүрмийг бодит
-   PostgreSQL дээрх e2e-ээр, зэрэгцээ хүсэлт оруулж шалгана. Verify.MN-ийг тестэд дуурайна.
-6. **Review**: commit-оос өмнө `ponytail:ponytail-review`, `mattpocock-skills:code-review`;
-   төлбөр, эрх, холбоос үүсгэх кодонд `ecc:security-reviewer`.
-7. **Төлөвөө шинэчил**: `done_when` биелсэн бол `passes: true`; changelog-д өдрийн мөр (migration байвал
+   **Судалгаа mattpocock-оор**: домэйн, API, library-ийн асуултыг `mattpocock-skills:research`-аар судалж,
+   төлөвлөгөөг кодоос өмнө `mattpocock-skills:grilling`-ээр шалга. Том backend feature (захиалга, төлбөр, check-in) бол `/ecc:multi-backend`.
+5. **Гэрээ эхэлж**: route, field өөрчлөгдөх бол OpenAPI-г эхэлж, дараа нь код. Гэрээг эвдэх өөрчлөлтийг
+   frontend-д мэдэгдэнэ. **Хөгжүүлэлт ECC-ээр**: бичихээс өмнө доорх хүснэгтийн `ecc:*` skill-ийг ачаал.
+6. **Жинхэнэ замаар батал**: суудал, лимит, төлбөрийн idempotency, QR нэг удаа гэх дүрмийг бодит
+   PostgreSQL дээрх e2e-ээр, татгалзах замууд ба зэрэгцээ хүсэлт оруулж шалгана. Verify.MN-ийг тестэд дуурайна.
+7. **Review ponytail + mattpocock-оор**: commit-оос өмнө `ponytail:ponytail-review` (илүүдэл код) ба `mattpocock-skills:code-review`
+   (`main`-аас хойш; standards ба spec) ажиллуулж, олдсоныг зас. Эрсдэлтэй хэсэгт доорх review agent нэм.
+8. **Төлөвөө шинэчил**: `done_when` биелсэн бол `passes: true`; changelog-д өдрийн мөр (migration байвал
    deploy мөрөнд нэрээр нь), roadmap-ийн төлөв, урт хугацааны шийдвэрийг `decisions.md`-д.
-8. **Дуусгах**: `pnpm verify` ногоон (CI мөн `pnpm build`).
-   Ажиллуулсан, ажиллуулаагүй шалгалтаа тайлагна. Commit хэрэглэгч хүсэхэд л.
+9. **Дуусгах**: `pnpm verify` ногоон (CI мөн `pnpm build`).
+   Ажиллуулсан, ажиллуулаагүй шалгалтаа (review-ийг оруулаад) тайлагна. Commit хэрэглэгч хүсэхэд л.
 
-| Ажил | Skill |
+Skill-ийн чиглэл ([D-15](.clean/decisions.md)): хөгжүүлэлт `ecc:*`, review `ponytail` + `mattpocock-skills`,
+судалгаа `mattpocock-skills`, Swagger docs UI `ui-ux-pro-max`.
+
+| Ажил | Skill (Claude Code plugin) |
 |---|---|
-| NestJS module, guard, DTO | `ecc:nestjs-patterns`, `ecc:backend-patterns` |
-| Schema, migration | `ecc:prisma-patterns`, `ecc:database-migrations`, `ecc:postgres-patterns` |
-| OpenAPI | `ecc:api-design` |
+| Module, controller, guard, DTO | `ecc:nestjs-patterns`, `ecc:backend-patterns` |
+| Schema, migration, query | `ecc:prisma-patterns`, `ecc:database-migrations`, `ecc:postgres-patterns` |
+| Prisma 7 команд, query, transaction | `.agents/skills/an-ticket-prisma/SKILL.md` (энэ repo-ийн дүрэм, vendor `prisma-*` skill руу заана) |
+| Суудал, лимитийн түгжээ, зэрэгцээ захиалга | `ecc:postgres-patterns`, `ecc:prisma-patterns` (transaction) |
+| Route, OpenAPI гэрээ | `ecc:api-design` |
+| Verify.MN төлбөр, callback, idempotency | `ecc:backend-patterns`, `ecc:security-review` |
+| Нэвтрэлт, эрх, тасалбар/QR token, хувийн мэдээлэл | `ecc:security-review` |
 | Тест | `ecc:tdd-workflow`, `ecc:e2e-testing` |
-| Review agent | `ecc:typescript-reviewer`, `ecc:database-reviewer`, `ecc:security-reviewer` |
+| Swagger docs UI (хуудасны харагдац, уншигдах байдал) | `ui-ux-pro-max:ui-ux-pro-max`, дараа нь `pnpm build` ба browser |
+| Захиалагчийн шийдвэр, Verify.MN баримт хадгалах | `/wiki` |
+| Review agent | `ecc:typescript-reviewer`, `ecc:database-reviewer` (migration, query), `ecc:security-reviewer` (төлбөр, эрх, token) |
 
 ## Branch, commit
 
@@ -58,8 +72,8 @@ NestJS, Prisma, PostgreSQL, гараар бичсэн OpenAPI 3.1. Frontend ту
 - **E2E өгөгдлийн сангаа арилгадаг**: `TEST_DATABASE_URL`-ийн нэр `_test`-ээр төгсөх ёстой.
 - **Schema өөрчилсөн бол migration**: e2e эхлэхдээ `schema.prisma` ба `prisma/migrations` зөрвөл унана.
 - **`src/generated/`** нь `pnpm prisma:generate`-ийн гаралт; гараар засахгүй, git-д орохгүй.
-- **Claude Code sandbox дотор**: локал Postgres хаалттай тул e2e-г CI шалгана. `pnpm install` repo доторх
-  `.vscode` хавтсанд бичиж чадахгүй тул `--config.virtual-store-dir="$TMPDIR/an-ticket-vstore"` нэмнэ.
+- **Claude Code sandbox дотор**: Postgres-т зөвхөн TCP-ээр (`localhost`, URL-д хэрэглэгчийн нэртэй) холбогдоно.
+  `pnpm install` repo доторх `.vscode` хавтсанд бичиж чадахгүй тул `--config.virtual-store-dir="$TMPDIR/an-ticket-vstore"` нэмнэ.
 
 ## Мэдлэг хаана хадгалагдах вэ
 
@@ -75,7 +89,7 @@ Napkin-ий нэг сургамж хоёр дахь удаагаа хэрэг б
 
 ## Хэзээ ч бүү
 
-- Frontend код (React, хуудас, камер) энэ repo-д нэм. Frontend-д хэрэгтэй зүйл API хариунд л орно.
+- Frontend код (React, хуудас, камер) энэ repo-д нэм; ганц үл хамаарах нь `openapi.yaml`-аас үүсэх Swagger docs UI (D-14). Frontend-д хэрэгтэй зүйл API хариунд л орно.
 - Эрх, үнэ, лимит, төлбөрийн төлөв, ирцийг frontend шийднэ гэж найд. Backend л шийднэ.
 - Verify.MN буцах URL-ийг төлбөрийн баталгаа гэж үз.
 - Бодит захиалагчийн мэдээлэл, тасалбарын холбоос, merchant түлхүүрийг repo, тест, log-д оруул.

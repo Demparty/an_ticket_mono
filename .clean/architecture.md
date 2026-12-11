@@ -1,41 +1,58 @@
 # Архитектур
 
-Төлөвлөсөн хил. Код үүсэхэд энэ файлыг кодтой тулгаж, зөрсөн бол энд эсвэл кодонд засна.
-Энэ repo нэг NestJS backend; frontend тусдаа repo.
+Одоогийн repo ба модулийн хил. «Хэрэгжсэн» багана кодтой тулгагдсан; ⬜ модуль бол төлөвлөсөн хил.
+Модуль нэмэх, зөөхөд энэ файлыг тэр PR-д шинэчилнэ. Шийдвэрийн шалтгаан [decisions.md](decisions.md)-д.
 
 ## Repo
 
 | Зам | Эзэмшил |
 |---|---|
-| `src/<module>/` | NestJS feature module: `controllers/`, `services/`, `dto/`; дүрэм ба `*.module.ts` module-ийн root-д |
-| `src/platform/` | Prisma client, RFC 9457 алдаа ба Монгол каталог, request id, оролт parse. Бизнес модуль нэрлэхгүй |
+| `src/main.ts`, `src/app.setup.ts`, `src/app.env.ts`, `src/app.module.ts` | Асаах: env шалгалт, middleware, CORS, `/v1` prefix, алдааны filter. `configureApp` main ба e2e хоёуланд нэг |
+| `src/<module>/` | NestJS feature module: `controllers/`, `services/`, `dto/`; дүрэм ба `*.module.ts` модулийн root-д |
+| `src/platform/` | Бизнес модуль нэрлэхгүй framework glue (доор) |
+| `src/generated/` | `pnpm prisma:generate`-ийн гаралт; git-д орохгүй, гараар засахгүй |
 | `prisma/` | Schema, forward-only migration |
-| `openapi/openapi.yaml` | `/v1` гэрээ; эхэлж өөрчлөгдөнө |
-| `test/` | e2e (бодит PostgreSQL), authorization matrix; unit spec эх файлынхаа хажууд |
-| `docs/` | Roadmap, tasks |
+| `openapi/openapi.yaml` | `/v1` гэрээ; кодоос өмнө өөрчлөгдөнө |
+| `test/` | e2e (бодит PostgreSQL, `_test` нэртэй DB): `app.ts` (тестийн app), `env.ts`, `global-setup.ts` (migrate + drift шалгалт) |
+| `docs/` | Төлөвлөгөө, бизнесийн дүрэм, roadmap, tasks |
+| `knowledge/` | Changelog, гадны эх сурвалжийн wiki |
+| `.github/workflows/ci.yml` | PostgreSQL 17 дээр `pnpm verify`, `pnpm build` |
+
+### `src/platform/`
+
+| Хавтас | Агуулга |
+|---|---|
+| `database/` | `PrismaService` (UTC session, асахдаа холбогдоно) |
+| `http/` | `request-id.ts` (`X-Request-Id`) |
+| `input/` | `body.ts` (`fieldOf`); DTO parse-ийн туслахууд энд нэмэгдэнэ |
+| `problems/` | `Problem`, `ProblemFilter`, Монгол каталог `messages.mn.json` |
 
 ## Модулиуд (импортын чиглэл дээрээс доош)
 
-| Модуль | Хариуцлага | Хамаарал |
-|---|---|---|
-| `platform` | framework glue | — |
-| `auth` | ажилтны нэвтрэлт, JWT, админ/шалгагч эрх, EVENT-ийн томилгоогоор scope | platform |
-| `events` | EVENT тохиргоо, багтаамж, захиалгын цонх | platform, auth |
-| `orders` | захиалагч таних, захиалга, нөөц, хүний лимит, захиалагчийн холбоос | platform, events |
-| `payments` | Verify.MN QPay нэхэмжлэх, баталгаа тулгах, idempotency, зөрсөн төлбөрийн тулгалт | platform, orders |
-| `tickets` | тасалбар олгох, QR, нэг тасалбарын холбоос, оролцогчийн нэр | platform, orders |
-| `delivery` | и-мэйл ажлын төлөв, Verify.MN Email adapter, давталт | platform, tickets |
-| `checkin` | QR шалгалт, нэг удаагийн нэвтрэлт, шалгагчийн scope | platform, auth, tickets |
-| `reports` | тайлангийн нэг тооцоолол; графикийн өгөгдөл ба Excel хоёулаа энийг дуудна | platform, бусад модулийн унших query |
+| Модуль | Хариуцлага | Хамаарал | Хэрэгжсэн |
+|---|---|---|---|
+| `platform` | framework glue | — | ✅ |
+| `health` | `/health`, `/version` | platform | ✅ |
+| `auth` | ажилтны нэвтрэлт, JWT, админ/шалгагч үүрэг, EVENT-ийн томилгоо | platform | ⬜ 1-р үе |
+| `events` | EVENT тохиргоо: огноо, багтаамж, захиалгын цонх, үнэ, хүний дээд тоо | platform, auth | ⬜ 1-р үе |
+| `orders` | захиалагч таних, захиалга, нөөц, хүний лимит, захиалагчийн холбоос | platform, events | ⬜ 2-р үе |
+| `payments` | Verify.MN QPay нэхэмжлэх, баталгаа тулгах, idempotency, зөрсөн төлбөр | platform, orders | ⬜ 3-р үе |
+| `tickets` | тасалбар олгох, QR token, нэг тасалбарын холбоос, оролцогчийн нэр | platform, orders | ⬜ 4-р үе |
+| `delivery` | и-мэйл ажлын төлөв, Verify.MN Email adapter, давталт | platform, tickets | ⬜ 4-р үе |
+| `checkin` | QR шалгалт, нэг удаагийн нэвтрэлт, шалгагчийн scope | platform, auth, tickets | ⬜ 5-р үе |
+| `reports` | тайлангийн нэг тооцоолол; графикийн өгөгдөл ба Excel хоёулаа үүнийг дуудна | platform, бусад модулийн унших query | ⬜ 6-р үе |
 
-Доош чиглэсэн импорт л зөвшөөрөгдөнө. `payments` → `orders` → `events` нэг чиглэлтэй; `orders` нь `payments`-ийг нэрлэхгүй:
-төлбөр баталгаажихад `payments` нь `orders`-ийн «борлуулалт болгох» үйлдлийг нэг transaction дотор дуудна.
-Verify.MN HTTP дуудлага `payments`, `delivery`-ийн adapter файлд л байна; бусад газар provider-ийн нэр, хариу гарахгүй.
+Доош чиглэсэн импорт л зөвшөөрөгдөнө; цикл үүсгэхгүй. `orders` нь `payments`-ийг нэрлэхгүй: төлбөр
+баталгаажихад `payments` нь `orders`-ийн «борлуулалт болгох» үйлдлийг нэг transaction дотор дуудна.
+Verify.MN-ийн HTTP дуудлага, хариуны хэлбэр `payments`, `delivery`-ийн adapter файлаас гарахгүй.
+Энэ чиглэлийг механикаар шалгах lint [ledger](ledger.md)-д бүртгэлтэй.
 
 ## Frontend-тэй гэрээ
 
 - Холбоос нь зөвхөн `openapi/openapi.yaml`. Frontend backend-ийн код, schema-г импортлохгүй.
-- Хариу дэлгэцэд шууд харуулах хэлбэртэй: тооцоолсон дүн, үлдэгдэл, нөөцийн дуусах цаг, QR шалгалтын үр дүнгийн код ба Монгол текст, ирцийн хувь («—» тохиолдол орно). Frontend дахин тооцохгүй.
-- Алдаа RFC 9457 Problem, Монгол `detail`-тэй. Frontend алдааны кодоор салбарлана, текстийг parse хийхгүй.
-- CORS-д зөвхөн тохиргоонд заасан frontend origin. Ажилтны session болон захиалагчийн холбоосын нууцыг URL-аас бусад газар log-д бичихгүй.
-- QR-ийн агуулга нь тасалбарын таах боломжгүй token; зургийг frontend эсвэл и-мэйлийн template зурж болно, гэхдээ token-ийг backend л олгоно.
+- Хариу дэлгэцэд шууд харуулах хэлбэртэй: тооцоолсон дүн, үлдэгдэл, нөөцийн дуусах цаг, QR шалгалтын үр дүнгийн
+  код ба Монгол текст, ирцийн хувь («—» тохиолдол орно). Frontend дахин тооцохгүй.
+- Алдаа RFC 9457; frontend `code`-оор салбарлана, текстийг parse хийхгүй. `X-Request-Id`, `Retry-After`
+  header-ийг CORS-оор уншиж болно.
+- Ажилтны token, захиалагч ба тасалбарын холбоосын token log-д бичигдэхгүй.
+- QR-ийн агуулга нь таах боломжгүй token; зургийг frontend эсвэл и-мэйлийн template зурна, token-ийг backend л олгоно.
