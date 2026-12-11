@@ -5,6 +5,15 @@
 
 ## 2026-12-11
 
+### Агентын заавар (deepseek-harness-аас)
+
+- `.agents/skills/` шинэ төслийн skill: `an-ticket-pre-push` (verify, migration, push, CI log), `an-ticket-pr`
+  (PR бичих, CI хүлээх, зөвшөөрөлтэй merge), `an-ticket-e2e` (зэрэг хүсэлт, цаг, fake API). `an-ticket-prisma`-ийн
+  migration алхам бодит практикт (`migrate diff`) нийцэв. `.claude/skills` → `.agents/skills` symlink git-д.
+- `CLAUDE.md`: хуучирсан төлөвийн мөр хасагдаж, skill-үүд газрын зурагт орсон.
+- `.clean/` хяналт: ledger-ийн нээлттэй ажлууд «Active work»-д буцав (L1 хугацаа хэтэрсэн); D-08 ба D-20-ийн
+  QPay хугацааны хэсэг «Орлогдсон» руу (→ D-24, D-25, D-26); D-03, `context.json`, architecture-ийн төлөв кодтой нийцэв.
+
 ### QPay нэхэмжлэх (`p3-invoice`)
 
 - `src/payments/`: `POST /public/orders/{token}/payment` Verify.MN-ээс захиалгын дүнгээр нэхэмжлэх үүсгэнэ

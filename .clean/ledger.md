@@ -6,17 +6,9 @@
 
 ## Active work
 
-- **L1 — Модулийн импортын чиглэлийг lint-ээр шалгах.** [architecture.md](architecture.md)-ийн «доош чиглэсэн
-  импорт» одоо текст л. Хоёр дахь бизнес модуль (`events`) нэмэгдэхэд ESLint `no-restricted-imports`
-  (эсвэл ERP-ийн хэрэглэсэн аргаар) дүрэм нэмж, санаатай зөрчлөөр нэг удаа улайлгаж шалгана.
-  Одоо нэмбэл шалгах модуль байхгүй.
-
-## Completed
-
-- **2026-12-11 — `.clean/` дахин зохион байгуулалт** on `docs/per-event-buyer-limit`: decisions дугаартай (D-01…D-14),
-  орлогдсон шийдвэр тусдаа; architecture кодтой тулгагдсан (хэрэгжсэн ✅ / төлөвлөсөн ⬜, `src/platform/` бүтэц);
-  суурь бүтцээр гаргасан платформын шийдвэрүүд (RFC 9457, CORS, `x-permission`, docs UI/rate limit/outbox хойшлуулсан) бичигдэв.
-
+- **L1 — Модулийн импортын чиглэлийг lint-ээр шалгах (хугацаа хэтэрсэн).** [architecture.md](architecture.md)-ийн «доош чиглэсэн
+  импорт» одоо текст л. Нөхцөл («хоёр дахь бизнес модуль») биелсэн: `events`, `orders`, `payments` бий. ESLint
+  `no-restricted-imports` (эсвэл ERP-ийн хэрэглэсэн аргаар) дүрэм нэмж, санаатай зөрчлөөр нэг удаа улайлгаж шалгана.
 - **[2026-12-11] Нэвтрэлтийн IP хязгаар (security review, MEDIUM).** Throttle нь зөвхөн и-мэйлээр: админы и-мэйлийг
   мэдэх хүн 15 минут тутам 5 буруу оролдлогоор түгжиж чадна; олон и-мэйлээр зэрэг илгээвэл argon2 ачаалал хязгааргүй.
   Production-ийн reverse proxy-д `/v1/auth/*`-д IP-ийн хязгаар тавих, эсвэл app-д нэмэх (dependency бол хэрэглэгчээс асууна).
@@ -34,3 +26,9 @@
 - **[2026-12-11] Төлбөрийн route-ийн хязгаар (security review, p3-invoice).** `POST /public/orders/{token}/payment`
   IP, token-оор хязгааргүй; захиалга тутам Verify.MN-д нэг нэхэмжлэх (Idempotency-Key) тул зардал хязгаартай, гэхдээ
   дуудлагын тоо хязгааргүй. Reverse proxy-д IP хязгаар эсвэл app-д per-token single-flight.
+
+## Completed
+
+- **2026-12-11 — `.clean/` дахин зохион байгуулалт** on `docs/per-event-buyer-limit`: decisions дугаартай (D-01…D-14),
+  орлогдсон шийдвэр тусдаа; architecture кодтой тулгагдсан (хэрэгжсэн ✅ / төлөвлөсөн ⬜, `src/platform/` бүтэц);
+  суурь бүтцээр гаргасан платформын шийдвэрүүд (RFC 9457, CORS, `x-permission`, docs UI/rate limit/outbox хойшлуулсан) бичигдэв.
