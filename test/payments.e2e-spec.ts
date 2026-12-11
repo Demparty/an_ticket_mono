@@ -95,7 +95,11 @@ async function openEvent(capacity = 100) {
 }
 
 /** A fresh reserved order for 3 seats through the API; returns its token and id. */
-async function reservedOrder(eventId?: string, phone = '99112233') {
+async function reservedOrder(
+  eventId?: string,
+  phone = '99112233',
+  quantity = 3,
+) {
   const res = await request(server)
     .post(`/v1/public/events/${eventId ?? (await openEvent())}/orders`)
     .set('X-Forwarded-For', `10.1.0.${String(++ip % 250)}`)
@@ -104,7 +108,7 @@ async function reservedOrder(eventId?: string, phone = '99112233') {
       firstName: 'Дорж',
       email: 'bat@example.mn',
       phone,
-      quantity: 3,
+      quantity,
     })
     .expect(201);
   return bodyOf<{ data: { token: string; order: { id: string } } }>(res).data;
@@ -462,5 +466,65 @@ describe('hold expiry job (p3-expiry)', () => {
     verifyMn.failing = false;
     await settle();
     expect(await orderStatus(id)).toBe('paid');
+  });
+});
+
+describe('tickets on payment (p4-issue)', () => {
+  const ticketsOf = (orderId: string) =>
+    prisma.ticket.findMany({ where: { orderId }, orderBy: { number: 'asc' } });
+
+  /** An order for `quantity` seats whose invoice Verify.MN reports paid in full. */
+  async function paidInvoice(eventId: string, phone: string, quantity: number) {
+    const { token, order } = await reservedOrder(eventId, phone, quantity);
+    await pay(token).expect(200);
+    verifyMn.states.set(`inv-${order.id}`, {
+      status: 'PAID',
+      amount: quantity * 50_000,
+      paidAt: new Date(),
+    });
+    return order.id;
+  }
+
+  it('issues one numbered ticket per seat to orders paid together, once despite a repeated callback', async () => {
+    const eventId = await openEvent();
+    const big = await paidInvoice(eventId, '99112233', 20);
+    const small = await paidInvoice(eventId, '88112233', 3);
+    const results = await Promise.all([
+      callback(big),
+      callback(small),
+      callback(big),
+    ]);
+    expect(results.map((r) => r.status)).toEqual([204, 204, 204]);
+    expect(await ticketsOf(big)).toHaveLength(20);
+    expect(await ticketsOf(small)).toHaveLength(3);
+    const numbers = (await prisma.ticket.findMany({ where: { eventId } })).map(
+      (t) => t.number,
+    );
+    expect(numbers.sort((a, b) => a - b)).toEqual(
+      Array.from({ length: 23 }, (_, i) => i + 1),
+    );
+    expect((await ticketsOf(big)).every((t) => t.eventId === eventId)).toBe(
+      true,
+    );
+  });
+
+  it('issues tickets when the expiry job sells a lapsed hold (late payment), none when not sold', async () => {
+    const eventId = await openEvent();
+    const byJob = await paidInvoice(eventId, '99112233', 2);
+    await lapse(byJob);
+    await app.get(HoldExpiry).settleLapsedHolds();
+    expect(await ticketsOf(byJob)).toHaveLength(2);
+    const open = await reservedOrder(eventId, '88112233', 2);
+    await pay(open.token).expect(200);
+    await callback(open.order.id).expect(502);
+    const short = await paidInvoice(eventId, '77112233', 2);
+    verifyMn.states.set(`inv-${short}`, {
+      status: 'PAID',
+      amount: 1,
+      paidAt: new Date(),
+    });
+    await callback(short).expect(204);
+    expect(await ticketsOf(open.order.id)).toHaveLength(0);
+    expect(await ticketsOf(short)).toHaveLength(0);
   });
 });
