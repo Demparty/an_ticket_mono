@@ -11,6 +11,8 @@
   (PR бичих, CI хүлээх, зөвшөөрөлтэй merge), `an-ticket-e2e` (зэрэг хүсэлт, цаг, fake API). `an-ticket-prisma`-ийн
   migration алхам бодит практикт (`migrate diff`) нийцэв. `.claude/skills` → `.agents/skills` symlink git-д.
 - `CLAUDE.md`: хуучирсан төлөвийн мөр хасагдаж, skill-үүд газрын зурагт орсон.
+- `.clean/` хяналт: ledger-ийн нээлттэй ажлууд «Active work»-д буцав (L1 хугацаа хэтэрсэн); D-08 ба D-20-ийн
+  QPay хугацааны хэсэг «Орлогдсон» руу (→ D-24, D-25, D-26); D-03, `context.json`, architecture-ийн төлөв кодтой нийцэв.
 
 ### Төлбөрийн хүснэгт (`p3-schema`)
 
