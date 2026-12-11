@@ -7,6 +7,7 @@ import { OrdersModule } from './orders/orders.module.js';
 import { PaymentsModule } from './payments/payments.module.js';
 import { HealthController } from './health/controllers/health.controller.js';
 import { PlatformModule } from './platform/platform.module.js';
+import { ReportsModule } from './reports/reports.module.js';
 
 @Module({
   imports: [
@@ -21,6 +22,7 @@ import { PlatformModule } from './platform/platform.module.js';
     EventsModule,
     OrdersModule,
     PaymentsModule,
+    ReportsModule,
   ],
   controllers: [HealthController],
 })

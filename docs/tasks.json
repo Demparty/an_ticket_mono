@@ -121,6 +121,30 @@
       "title": "QR шалгах: admitted / already_used / invalid / wrong_event / not_open, scanId idempotency, шалгагчийн scope",
       "done_when": "e2e: хоёр зэрэг хүсэлт нэг нэвтрэлт; давталт анхны цагийг буцаана; ижил scanId admitted; томилгоогүй EVENT 404; 6 цагаас өмнө not_open; нэвтэрсэн тасалбарын нэр засахад 409 ticket_used; захиалга/зочны хуудас usedAt харуулна",
       "passes": true
+    },
+    {
+      "id": "p6-openapi",
+      "title": "Тайлангийн гэрээ: report, orders, tickets, report.xlsx (D-38); frontend-д мэдэгдэх",
+      "done_when": "openapi.yaml-д route, schema; Spectral ногоон; frontend-д мэдэгдсэн",
+      "passes": false
+    },
+    {
+      "id": "p6-schema",
+      "title": "order.sold_at, CHECK paid ⇔ sold_at; markPaid бүх замд бөглөнө (D-39)",
+      "done_when": "migration; e2e: callback, job, гараар олгох бүгд sold_at бөглөнө; CHECK зөрчихөд татгалзана",
+      "passes": true
+    },
+    {
+      "id": "p6-report",
+      "title": "Тайлангийн нэг тооцоолол: §6-ийн үзүүлэлт, борлуулалтын график, тархалт, ирц; захиалга ба тасалбарын жагсаалт",
+      "done_when": "e2e: §6-ийн хяналтын жишээ (12+8 → 2 худалдан авалт, 20 тасалбар, 2,000,000 ₮; нэг QR хоёр удаа → 1 ирсэн, 19 ирээгүй, 5%); хугацааны шүүлтүүр, Улаанбаатарын цаг; шалгагч 403",
+      "passes": true
+    },
+    {
+      "id": "p6-excel",
+      "title": "report.xlsx: ижил шүүлтүүртэй дөрвөн sheet (D-38, D-40)",
+      "done_when": "e2e: Excel-ийн нийлбэр report-ийн хураангуйтай таарна; шалгагч 403; татсан нь логт",
+      "passes": true
     }
   ]
 }

@@ -142,6 +142,8 @@ describe('order rules (p2-schema)', () => {
     ['order_hold_after_creation', { expiresAt: new Date('2000-01-01') }],
     ['order_token_hash_hex', { tokenHash: 'raw-token' }],
     ['order_ip_key_hex', { ipKey: '127.0.0.1' }],
+    ['order_sold_at_when_paid', { status: 'paid' as const }],
+    ['order_sold_at_when_paid', { soldAt: new Date() }],
   ])('refuses an order that breaks %s', async (constraint, change) => {
     await expect(
       prisma.order.create({ data: { ...order(), ...change } }),
@@ -287,6 +289,7 @@ describe('ticket rules (p4-schema)', () => {
         unitPrice: 100_000,
         amount: 200_000,
         status: 'paid',
+        soldAt: new Date('2026-12-20T00:10:00Z'),
         expiresAt: new Date('2026-12-20T00:15:00Z'),
         tokenHash: createHash('sha256').update(seed).digest('hex'),
         ipKey: createHash('sha256').update('127.0.0.1').digest('hex'),

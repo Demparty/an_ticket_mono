@@ -153,6 +153,8 @@ model Order {
   unitPrice Int         @map("unit_price")
   amount    Int
   status    OrderStatus @default(reserved)
+  /// When it became paid, on every path (D-39): sales are reported by this time.
+  soldAt    DateTime?   @map("sold_at") @db.Timestamptz(6)
   /// The hold ends here (D-20).
   expiresAt DateTime    @map("expires_at") @db.Timestamptz(6)
   /// SHA-256 of the private link token (D-23); the token itself is never stored.

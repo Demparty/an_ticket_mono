@@ -5,6 +5,17 @@
 
 ## 2026-12-11
 
+### Админ тайлан ба Excel (`p6-openapi`, `p6-schema`, `p6-report`, `p6-excel`)
+
+- `GET /events/{eventId}/report`: §6-ийн үзүүлэлт, борлуулалтын график (`bucket=day|hour`, хоосон нь 0), тасалбарын
+  тооны тархалт, одоогийн үлдэгдэл, ирц (хувь нэг оронтой, олголтгүй бол null), тулгалт. `from`/`to` Улаанбаатарын
+  огноо (D-38). `.../orders` (хайлт, хуудаслалт), `.../tickets` (ирц, шалгагч), `.../report.xlsx` (дөрвөн sheet).
+  Бүгд зөвхөн admin.
+- `order.sold_at`: `markPaid` бүх замд бөглөнө; борлуулалт энэ цагаар (D-39).
+- Шинэ хамаарал `exceljs` (D-40).
+- Deploy: migration `20261211080000_order_sold_at` (CHECK `order_sold_at_when_paid`; production-д paid захиалга
+  байхгүй тул backfill хэрэггүй). Env байхгүй.
+
 ### Үүдний QR шалгалт (`p5-openapi`, `p5-schema`, `p5-checkin`)
 
 - `POST /events/{eventId}/check-ins` `{code, scanId}`: QR-ийн текст эсвэл token-ийг шалгаж нэг удаа нэвтрүүлнэ (D-36).

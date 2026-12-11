@@ -86,6 +86,13 @@ tags:
   - name: Төлбөр
     x-module: payments
     description: Verify.MN QPay нэхэмжлэх, төлбөрийн мэдэгдэл, зөрсөн төлбөрийн тулгалт.
+  - name: Тайлан
+    x-module: reports
+    description: >-
+      EVENT-ийн борлуулалт, захиалга, тасалбар, ирцийн тайлан ба Excel (D-38). Зөвхөн admin. Огноо, цаг бүгд
+      Улаанбаатарын цагаар; `from`/`to` нь огноо (хоёулаа орно). Борлуулалт зарагдсан цагаар (`soldAt`), захиалга
+      үүссэн цагаар, ирц нэвтэрсэн цагаар шүүгдэнэ. Одоогийн үлдэгдэл ба ирц шүүлтүүрээс үл хамаарна; бодит цагт
+      харуулахдаа 10 секунд тутам дахин дуудна.
 paths:
   /health:
     get:
@@ -522,6 +529,137 @@ paths:
         '401': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/Problem' }
         '422': { $ref: '#/components/responses/Problem' }
+  /events/{eventId}/report:
+    parameters:
+      - $ref: '#/components/parameters/EventId'
+    get:
+      tags: [Тайлан]
+      operationId: getEventReport
+      summary: EVENT-ийн тайлан
+      description: >-
+        §6-ийн үзүүлэлтүүд, борлуулалтын график (`bucket` тутам, хоосон хэсэг 0), нэг захиалгын тасалбарын тооны
+        тархалт, одоогийн үлдэгдэл, ирц, тулгалт. Шүүлтүүрийг `filter`-т буцааж тэмдэглэнэ. `from` > `to` бол `422`.
+      x-permission: [admin]
+      parameters:
+        - $ref: '#/components/parameters/ReportFrom'
+        - $ref: '#/components/parameters/ReportTo'
+        - name: bucket
+          in: query
+          description: Графикийн бүлэглэл.
+          schema: { type: string, enum: [day, hour], default: day }
+      responses:
+        '200':
+          description: Тайлан.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/EventReport', description: Тайлан. }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+  /events/{eventId}/report.xlsx:
+    parameters:
+      - $ref: '#/components/parameters/EventId'
+    get:
+      tags: [Тайлан]
+      operationId: downloadEventReport
+      summary: Тайлан Excel-ээр
+      description: >-
+        `report`-тэй ижил шүүлтүүр, дөрвөн sheet: «Хураангуй» (`report`-ийн утгууд), «Захиалга» (үүссэн цагаар
+        шүүсэн, захиалагчийн бүрэн мэдээлэлтэй), «Тасалбар» (шүүлтүүрийн хугацаанд зарагдсан захиалгын тасалбар, ирцтэй),
+        «Тулгалт» (мөнгө орсон ч олгоогүй төлбөр). Татсан хүнийг серверийн логт бичнэ.
+      x-permission: [admin]
+      parameters:
+        - $ref: '#/components/parameters/ReportFrom'
+        - $ref: '#/components/parameters/ReportTo'
+      responses:
+        '200':
+          description: 'Excel файл (`Content-Disposition: attachment`).'
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema: { type: string, contentMediaType: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+  /events/{eventId}/orders:
+    parameters:
+      - $ref: '#/components/parameters/EventId'
+    get:
+      tags: [Тайлан]
+      operationId: listEventOrders
+      summary: Захиалгын жагсаалт
+      description: >-
+        Шинэ нь эхэндээ. `from`/`to` үүссэн цагаар шүүнэ. `search` нь утасны дугаар (8 орон, хэсэгчлэн) эсвэл и-мэйл
+        (хэсэгчлэн, том жижиг үсэг ялгахгүй); алдсан холбоостой захиалагчийг олох зам (§1).
+      x-permission: [admin]
+      parameters:
+        - $ref: '#/components/parameters/ReportFrom'
+        - $ref: '#/components/parameters/ReportTo'
+        - name: status
+          in: query
+          description: Төлвөөр шүүх.
+          schema: { $ref: '#/components/schemas/OrderStatus' }
+        - name: search
+          in: query
+          description: Утас эсвэл и-мэйлийн хэсэг.
+          schema: { type: string, minLength: 1, maxLength: 254 }
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: Захиалгууд.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/AdminOrder' }, description: Захиалгууд. }
+                  meta: { $ref: '#/components/schemas/PageMeta', description: Хуудаслалт. }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+  /events/{eventId}/tickets:
+    parameters:
+      - $ref: '#/components/parameters/EventId'
+    get:
+      tags: [Тайлан]
+      operationId: listEventTickets
+      summary: Тасалбар ба ирцийн жагсаалт
+      description: >-
+        Дугаараар эрэмбэлсэн. `attended` ирсэн/ирээгүйгээр шүүнэ; `from`/`to` нэвтэрсэн цагаар шүүнэ (тэгвэл зөвхөн
+        ирсэн тасалбар).
+      x-permission: [admin]
+      parameters:
+        - $ref: '#/components/parameters/ReportFrom'
+        - $ref: '#/components/parameters/ReportTo'
+        - name: attended
+          in: query
+          description: '`true` ирсэн, `false` ирээгүй.'
+          schema: { type: boolean }
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: Тасалбарууд.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/AdminTicket' }, description: Тасалбарууд. }
+                  meta: { $ref: '#/components/schemas/PageMeta', description: Хуудаслалт. }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
   /public/events:
     get:
       tags: [Захиалга]
@@ -852,6 +990,26 @@ components:
       required: true
       description: EVENT-ийн дугаар.
       schema: { type: string, format: uuid }
+    ReportFrom:
+      name: from
+      in: query
+      description: Эхлэх огноо (Улаанбаатар), орно.
+      schema: { type: string, format: date }
+    ReportTo:
+      name: to
+      in: query
+      description: Дуусах огноо (Улаанбаатар), орно.
+      schema: { type: string, format: date }
+    Page:
+      name: page
+      in: query
+      description: Хуудасны дугаар, 1-ээс.
+      schema: { type: integer, minimum: 1, default: 1 }
+    PageSize:
+      name: pageSize
+      in: query
+      description: Хуудасны хэмжээ.
+      schema: { type: integer, minimum: 1, maximum: 200, default: 50 }
     PaymentId:
       name: paymentId
       in: path
@@ -997,6 +1155,140 @@ components:
         qrText: { type: string, description: 'QR-д кодлох текст: тасалбарын хуудасны URL (`.../t/<token>`).' }
         attendeeName: { type: [string, 'null'], maxLength: 100, description: Оролцогчийн нэр; оноогоогүй бол null. }
         usedAt: { type: [string, 'null'], format: date-time, description: 'Анхны нэвтрэлтийн цаг; null бол нэр засаж болно.' }
+    PageMeta:
+      type: object
+      required: [total, page, pageSize]
+      properties:
+        total: { type: integer, description: Шүүлтүүрт таарах нийт мөр. }
+        page: { type: integer, description: Энэ хуудас. }
+        pageSize: { type: integer, description: Хуудасны хэмжээ. }
+    AdminOrder:
+      type: object
+      required: [id, lastName, firstName, phone, email, quantity, amount, status, createdAt, expiresAt, soldAt]
+      properties:
+        id: { type: string, format: uuid, description: Захиалгын id. }
+        lastName: { type: string, description: Овог. }
+        firstName: { type: string, description: Нэр. }
+        phone: { type: string, description: Утас (8 орон). }
+        email: { type: string, description: И-мэйл. }
+        quantity: { type: integer, description: Тасалбарын тоо. }
+        amount: { type: integer, description: Нийт дүн, ₮. }
+        status: { $ref: '#/components/schemas/OrderStatus', description: Захиалгын төлөв. }
+        createdAt: { type: string, format: date-time, description: Үүссэн цаг. }
+        expiresAt: { type: string, format: date-time, description: Нөөцийн дуусах цаг. }
+        soldAt: { type: [string, 'null'], format: date-time, description: Зарагдсан цаг; `paid` биш бол null. }
+    AdminTicket:
+      type: object
+      required: [id, number, attendeeName, usedAt, checkedBy, order]
+      properties:
+        id: { type: string, format: uuid, description: Тасалбарын id. }
+        number: { type: string, description: EVENT доторх дугаар. }
+        attendeeName: { type: [string, 'null'], description: Оролцогчийн нэр; оноогоогүй бол null. }
+        usedAt: { type: [string, 'null'], format: date-time, description: Нэвтэрсэн цаг; ирээгүй бол null. }
+        checkedBy:
+          description: Нэвтрүүлсэн ажилтан; ирээгүй бол null.
+          type: [object, 'null']
+          required: [id, name]
+          properties:
+            id: { type: string, format: uuid, description: Ажилтны id. }
+            name: { type: string, description: Нэр. }
+        order:
+          description: Захиалга.
+          type: object
+          required: [id, lastName, firstName]
+          properties:
+            id: { type: string, format: uuid, description: Захиалгын id. }
+            lastName: { type: string, description: Захиалагчийн овог. }
+            firstName: { type: string, description: Захиалагчийн нэр. }
+    EventReport:
+      type: object
+      required: [filter, sales, orders, quantities, current, attendance, reconciliation]
+      properties:
+        filter:
+          description: Хэрэглэсэн шүүлтүүр; `from`/`to` null бол хязгааргүй.
+          type: object
+          required: [from, to, bucket, timeZone]
+          properties:
+            from: { type: [string, 'null'], format: date, description: Эхлэх огноо. }
+            to: { type: [string, 'null'], format: date, description: Дуусах огноо. }
+            bucket: { type: string, enum: [day, hour], description: Графикийн бүлэглэл. }
+            timeZone: { type: string, const: Asia/Ulaanbaatar, description: Огноо, бүлэглэлийн цагийн бүс. }
+        sales:
+          description: Шүүлтүүрийн хугацаанд зарагдсан (`soldAt`) захиалга.
+          type: object
+          required: [orders, tickets, revenue, series]
+          properties:
+            orders: { type: integer, description: Худалдан авалтын тоо. }
+            tickets: { type: integer, description: Борлуулсан тасалбар. }
+            revenue: { type: integer, description: 'Орлого, ₮ (шимтгэлээс өмнө).' }
+            series:
+              description: >-
+                Бүлэг тутам, хоосон нь 0. Хугацаа: `from`..`to`, өгөөгүй бол захиалгын цонхны (`salesOpenAt`..`salesCloseAt`) өдрүүд.
+              type: array
+              items:
+                type: object
+                required: [start, tickets, revenue]
+                properties:
+                  start: { type: string, format: date-time, description: Бүлгийн эхлэл. }
+                  tickets: { type: integer, description: Борлуулсан тасалбар. }
+                  revenue: { type: integer, description: 'Орлого, ₮.' }
+        orders:
+          description: Шүүлтүүрийн хугацаанд үүссэн захиалга, төлвөөр. Борлуулалт биш.
+          type: object
+          required: [orders, tickets, byStatus]
+          properties:
+            orders: { type: integer, description: Захиалгын тоо. }
+            tickets: { type: integer, description: Хүссэн тасалбарын нийлбэр. }
+            byStatus:
+              description: Төлөв тус бүр.
+              type: object
+              required: [reserved, paid, expired]
+              properties:
+                reserved: { $ref: '#/components/schemas/OrderCount', description: Төлбөр хүлээж буй (хугацаа дууссан ч job-оор хаагдаагүй байж болно). }
+                paid: { $ref: '#/components/schemas/OrderCount', description: Төлөгдсөн. }
+                expired: { $ref: '#/components/schemas/OrderCount', description: Нөөцийн хугацаа дууссан. }
+        quantities:
+          description: Зарагдсан захиалгыг тасалбарын тоогоор (1-ээс хүний дээд тоо хүртэл бүгд, хоосон нь 0).
+          type: array
+          items:
+            type: object
+            required: [quantity, orders]
+            properties:
+              quantity: { type: integer, description: Нэг захиалгын тасалбар. }
+              orders: { type: integer, description: Захиалгын тоо. }
+        current:
+          description: Одоогийн үлдэгдэл, шүүлтүүрээс үл хамаарна.
+          type: object
+          required: [capacity, sold, held, available, pendingOrders]
+          properties:
+            capacity: { type: integer, description: Багтаамж. }
+            sold: { type: integer, description: Борлуулсан тасалбар. }
+            held: { type: integer, description: Хүчинтэй түр нөөц дэх суудал. }
+            available: { type: integer, description: Худалдах боломжтой үлдэгдэл. }
+            pendingOrders: { type: integer, description: Төлбөр хүлээж буй (хүчинтэй нөөцтэй) захиалга. }
+        attendance:
+          description: Ирц, бодит цагаар; `entries` л шүүлтүүрийн хугацаанд нэвтэрсэн.
+          type: object
+          required: [issued, attended, notAttended, rate, entries]
+          properties:
+            issued: { type: integer, description: Олгосон тасалбар. }
+            attended: { type: integer, description: Нэвтэрсэн. }
+            notAttended: { type: integer, description: Нэвтрээгүй. }
+            rate: { type: [number, 'null'], description: 'Ирц, хувь (нэг орон); олголтгүй бол null («—»).' }
+            entries: { type: integer, description: Шүүлтүүрийн хугацаанд нэвтэрсэн. }
+        reconciliation:
+          description: Мөнгө орсон ч тасалбар олгоогүй, шийдээгүй төлбөр (`mismatch`), шүүлтүүрээс үл хамаарна.
+          type: object
+          required: [payments, amount]
+          properties:
+            payments: { type: integer, description: Төлбөрийн тоо. }
+            amount: { type: integer, description: 'Нийт орсон дүн, ₮.' }
+    OrderCount:
+      type: object
+      required: [orders, tickets]
+      properties:
+        orders: { type: integer, description: Захиалгын тоо. }
+        tickets: { type: integer, description: Тасалбарын нийлбэр. }
     CheckIn:
       type: object
       required: [result, title, ticket, usedAt]
