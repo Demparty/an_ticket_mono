@@ -21,6 +21,8 @@ function text(field: string, value: unknown, maxLength: number) {
     throw Problem.field(field, 'required');
   if (value.length > maxLength)
     throw Problem.field(field, 'too_long', { max: maxLength });
+  // PostgreSQL text cannot hold NUL: refused here as a field error, not a 500 from the database.
+  if (value.includes('\u0000')) throw Problem.field(field, 'invalid_format');
   return value;
 }
 

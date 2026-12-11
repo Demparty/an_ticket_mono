@@ -73,7 +73,10 @@ export class StaffService {
     }
   }
 
-  /** An admin may not disable or demote themselves, so the system never loses its last way in by accident. */
+  /**
+   * An admin may not disable or demote themselves, nor the last other active admin (409 `last_admin`), so the
+   * system never loses its last way in.
+   */
   async update(actorId: string, staffId: string, patch: StaffPatch) {
     const staff = await this.find(staffId);
     if (
@@ -87,7 +90,17 @@ export class StaffService {
         : patch.disabled
           ? (staff.disabledAt ?? new Date())
           : null;
+    const removesAdmin =
+      staff.role === 'admin' &&
+      (patch.disabled === true || patch.role === 'checker');
     const updated = await this.prisma.$transaction(async (tx) => {
+      // Two admins demoting each other at once: the locks make the second see the first, so one admin stays.
+      if (removesAdmin) {
+        const admins = await tx.$queryRaw<{ id: string }[]>`
+          SELECT id FROM "staff" WHERE role = 'admin' AND disabled_at IS NULL FOR UPDATE`;
+        if (!admins.some((a) => a.id !== staffId))
+          throw new Problem(409, 'last_admin');
+      }
       if (patch.disabled) await this.sessions.revokeAll(tx, staffId);
       return tx.staff.update({
         where: { id: staffId },

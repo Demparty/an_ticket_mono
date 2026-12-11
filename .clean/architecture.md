@@ -49,7 +49,7 @@
 баталгаажихад `payments` нь `orders`-ийн «борлуулалт болгох» үйлдлийг нэг transaction дотор дуудна. `tickets` нь
 `orders`-ийг нэрлэхгүй: `orders.markPaid` тасалбарыг тэр transaction-д олгуулна (D-33), тиймээс бүх paid зам үүгээр дамжина.
 Verify.MN-ийн HTTP дуудлага, хариуны хэлбэр `payments`, `delivery`-ийн adapter файлаас гарахгүй.
-Энэ чиглэлийг механикаар шалгах lint [ledger](ledger.md)-д бүртгэлтэй.
+Энэ чиглэлийг `eslint.config.mjs`-ийн `MODULE_DEPENDENCIES` механикаар барина; хүснэгт ба тэр нь хамт өөрчлөгдөнө.
 
 ## Frontend-тэй гэрээ
 

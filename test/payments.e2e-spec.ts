@@ -14,7 +14,15 @@ import type {
 import { HoldExpiry } from '../src/payments/services/hold-expiry.service.js';
 import { VerifyMn } from '../src/payments/verify-mn.js';
 import { TicketLinks } from '../src/tickets/ticket-links.js';
-import { bodyOf, createTestApp, resetDatabase, type TestApp } from './app.js';
+import { randomUUID } from 'node:crypto';
+import {
+  bodyOf,
+  createStaff,
+  createTestApp,
+  resetDatabase,
+  signIn,
+  type TestApp,
+} from './app.js';
 
 /** Verify.MN as the tests need it: counts calls, answers one invoice per Idempotency-Key, or fails on demand. */
 class FakeVerifyMn {
@@ -647,6 +655,49 @@ describe('tickets on payment (p4-issue)', () => {
         errors: [{ field: 'attendeeName', code }],
       });
     }
+  });
+
+  it('shows the entry on the order page and fixes the name after it (p5-checkin)', async () => {
+    const eventId = await openEvent();
+    const { token, order } = await reservedOrder(eventId, '99112233', 1);
+    await pay(token).expect(200);
+    verifyMn.states.set(`inv-${order.id}`, {
+      status: 'PAID',
+      amount: 50_000,
+      paidAt: new Date(),
+    });
+    await callback(order.id).expect(204);
+    const [ticket] = await ticketsOf(order.id);
+    // Doors open: the EVENT starts within the 6-hour gate window (D-37).
+    const now = Date.now();
+    await prisma.event.update({
+      where: { id: eventId },
+      data: {
+        salesCloseAt: new Date(now + 60_000),
+        startsAt: new Date(now + 2 * HOUR),
+      },
+    });
+    const admin = await createStaff(prisma, 'admin');
+    const { accessToken } = await signIn(server, admin.email);
+    await request(server)
+      .post(`/v1/events/${eventId}/check-ins`)
+      .set('Authorization', `Bearer ${accessToken}`)
+      .send({
+        code: app.get(TicketLinks).qrText(ticket.id),
+        scanId: randomUUID(),
+      })
+      .expect(200);
+
+    const page = await request(server).get(`/v1/public/orders/${token}`);
+    expect(
+      bodyOf<{ data: { tickets: { usedAt: string | null }[] } }>(page).data
+        .tickets[0].usedAt,
+    ).toMatch(/\+08:00$/);
+    const rename = await request(server)
+      .put(`/v1/public/orders/${token}/tickets/${ticket.id}/name`)
+      .send({ attendeeName: 'Сараа' });
+    expect(rename.status).toBe(409);
+    expect(rename.body).toMatchObject({ code: 'ticket_used' });
   });
 
   it('has no ticket to name before the order is paid (p4-names)', async () => {

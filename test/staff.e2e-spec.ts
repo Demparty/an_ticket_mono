@@ -1,5 +1,6 @@
 import type { Server } from 'node:http';
 import request from 'supertest';
+import { StaffService } from '../src/auth/services/staff.service.js';
 import { PrismaService } from '../src/platform/database/prisma.service.js';
 import {
   createStaff,
@@ -128,6 +129,34 @@ describe('staff accounts (D-17)', () => {
       .patch(`/v1/staff/${admin.id}`)
       .send({ name: 'Ахлах' })
       .expect(200);
+  });
+
+  it('keeps one active admin when two admins demote each other at once', async () => {
+    const other = await createStaff(prisma, 'admin', 'second.admin@an.test');
+    const otherToken = (await signIn(server, other.email)).accessToken;
+    const results = await Promise.all([
+      as(admin.token).patch(`/v1/staff/${other.id}`).send({ role: 'checker' }),
+      as(otherToken).patch(`/v1/staff/${admin.id}`).send({ disabled: true }),
+    ]);
+    // The loser is either already demoted at the guard (403) or stopped by the admin lock (409).
+    const [first, second] = results.map((r) => r.status).sort();
+    expect(first).toBe(200);
+    expect([403, 409]).toContain(second);
+    expect(
+      await prisma.staff.count({ where: { role: 'admin', disabledAt: null } }),
+    ).toBe(1);
+  });
+
+  it('refuses to demote the last active admin (409 last_admin)', async () => {
+    // The race's losing side made certain: its actor was disabled after passing the guard.
+    const actor = await createStaff(prisma, 'admin', 'gone.admin@an.test');
+    await prisma.staff.update({
+      where: { id: actor.id },
+      data: { disabledAt: new Date() },
+    });
+    await expect(
+      app.get(StaffService).update(actor.id, admin.id, { role: 'checker' }),
+    ).rejects.toMatchObject({ status: 409, code: 'last_admin' });
   });
 
   it('answers 404 for an unknown or malformed id and 422 for an empty patch', async () => {

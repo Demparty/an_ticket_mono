@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import ExcelJS from 'exceljs';
 import type { Server } from 'node:http';
 import { randomUUID } from 'node:crypto';
@@ -338,8 +339,16 @@ describe('GET /events/{eventId}/report.xlsx (p6-excel)', () => {
       data: { soldAt: yesterday, createdAt: yesterday },
     });
     const today = ulaanbaatarDate(new Date());
+    const log = vi.spyOn(Logger.prototype, 'log');
     for (const query of ['', `?from=${today}&to=${today}`])
       await expectWorkbookMatches(eventId, query);
+    // Who took the buyers' contacts is on record (D-38), and the record holds none of them.
+    const lines = log.mock.calls.map(([line]) => String(line));
+    log.mockRestore();
+    expect(lines).toContain(
+      `report.xlsx: event ${eventId}, staff ${adminId}, from ${today}, to ${today}`,
+    );
+    expect(lines.join('\n')).not.toContain('@example.mn');
   });
 });
 
