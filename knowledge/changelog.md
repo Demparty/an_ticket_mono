@@ -5,6 +5,12 @@
 
 ## 2026-12-11
 
+### 3-р үеийн API гэрээ (`p3-openapi`)
+
+- `openapi.yaml`: `POST /public/orders/{token}/payment` (Verify.MN QPay нэхэмжлэх: QR, банкны холбоос; давтан
+  дуудвал ижил нэхэмжлэх), `GET /payments/verify-mn/callback` (Verify.MN-ийн мэдэгдэл, HMAC). Шинэ таг «Төлбөр».
+- Шинэ алдааны код: `order_not_payable` (409), `invalid_signature` (401); Verify.MN унавал `502 upstream_unavailable`.
+
 ### Багтаамжийн доод хязгаар (`p2-expiry`)
 
 - `PATCH /events/{id}`: `capacity`-г төлсөн + хүчинтэй нөөцийн нийлбэрээс доош бууруулбал `422 out_of_range`

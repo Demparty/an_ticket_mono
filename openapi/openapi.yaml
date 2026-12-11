@@ -35,6 +35,13 @@ info:
     `token` нэг л удаа буцна; захиалгын холбоос `/public/orders/{token}`. Token-ийг алдвал сэргээхгүй, тиймээс
     frontend хэрэглэгчид шууд хадгалуулна. IP тус бүр 10 минутад 5 захиалга үүсгэнэ (`429 rate_limited`).
 
+    ## Төлбөр
+
+    Захиалсны дараа frontend `POST /public/orders/{token}/payment`-ийг дуудаж Verify.MN QPay нэхэмжлэх авна
+    (QR, банкны аппын холбоос). Давтан дуудвал ижил нэхэмжлэх буцна. Банкны аппаас буцах нь төлбөрийн баталгаа
+    биш: frontend `GET /public/orders/{token}`-ийг 3 секундээс доошгүй зайтай асууж `status`-ыг харна. Захиалгыг
+    `paid` болгох нь зөвхөн сервер Verify.MN-тэй тулгасны дараа (D-26…D-28).
+
     ## Хүсэлтийн дугаар
 
     Хариу бүр `X-Request-Id` header-тэй; алдааны `requestId` түүнтэй ижил. Frontend өөрийн
@@ -60,6 +67,9 @@ tags:
   - name: Захиалга
     x-module: orders
     description: Нийтэд харагдах EVENT, худалдан авагчийн захиалга ба хувийн холбоос.
+  - name: Төлбөр
+    x-module: payments
+    description: Verify.MN QPay нэхэмжлэх ба төлбөрийн мэдэгдэл.
 paths:
   /health:
     get:
@@ -564,6 +574,81 @@ paths:
                 properties:
                   data: { $ref: '#/components/schemas/Order', description: Захиалга. }
         '404': { $ref: '#/components/responses/Problem' }
+  /public/orders/{token}/payment:
+    parameters:
+      - name: token
+        in: path
+        required: true
+        description: Захиалга үүсэхэд ирсэн хувийн token.
+        schema: { type: string, maxLength: 128 }
+    post:
+      tags: [Төлбөр]
+      operationId: createPayment
+      summary: Захиалгын QPay нэхэмжлэх авах
+      description: >-
+        Нэхэмжлэх байхгүй бол Verify.MN-ээс захиалгын дүнгээр үүсгэнэ, байвал түүнийг буцаана (D-27). Зөвхөн
+        хугацаа нь дуусаагүй `reserved` захиалгад; бусад нь `409 order_not_payable`. Verify.MN хариулахгүй бол
+        `502 upstream_unavailable`, захиалга хэвээр тул дахин дуудаж болно. Нэхэмжлэх 24 цаг хүчинтэй ч суудал
+        `Order.expiresAt` хүртэл л баталгаатай; хоцорч төлсөн бол суудал үлдсэн үед л `paid` болно (D-26).
+      x-permission: null
+      security: []
+      responses:
+        '200':
+          description: Нэхэмжлэх.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/Payment', description: Нэхэмжлэх. }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+  /payments/verify-mn/callback:
+    get:
+      tags: [Төлбөр]
+      operationId: verifyMnCallback
+      summary: Verify.MN-ийн төлбөрийн мэдэгдэл (frontend дуудахгүй)
+      description: >-
+        Verify.MN нэхэмжлэх төлөгдөхөд дууддаг. `x-verify-signature`-ийг `VERIFY_WEBHOOK_SECRET`-ээр шалгаж,
+        дараа нь төлөвийг Verify.MN-ээс дахин асууж тулгана (D-28); query-ийн утгад дангаар нь итгэхгүй. Давтан
+        мэдэгдэл нэг л удаа бүртгэгдэнэ. Буруу гарын үсэг `401 invalid_signature`.
+      x-permission: null
+      security: []
+      parameters:
+        - name: order
+          in: query
+          required: true
+          description: Нэхэмжлэх үүсгэхдээ callback хаягт оруулсан захиалгын дугаар.
+          schema: { type: string, format: uuid }
+        - name: invoiceId
+          in: query
+          required: true
+          description: Verify.MN-ийн нэхэмжлэхийн дугаар.
+          schema: { type: string, maxLength: 128 }
+        - name: status
+          in: query
+          description: Verify.MN-ийн илгээсэн төлөв (үргэлж `PAID`); шийдвэрт ашиглахгүй.
+          schema: { type: string }
+        - name: amount
+          in: query
+          description: Verify.MN-ийн илгээсэн дүн; шийдвэрт ашиглахгүй.
+          schema: { type: string }
+        - name: paidAt
+          in: query
+          description: Verify.MN-ийн илгээсэн төлсөн цаг; шийдвэрт ашиглахгүй.
+          schema: { type: string }
+        - name: x-verify-signature
+          in: header
+          required: true
+          description: '`t=<unix секунд>,s=<HMAC-SHA256 hex>`; 5 минутаас хуучин бол татгалзана.'
+          schema: { type: string }
+      responses:
+        '204': { description: Хүлээн авсан (бүртгэгдсэн эсвэл өмнө нь бүртгэгдсэн). }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
 components:
   securitySchemes:
     bearer:
@@ -661,8 +746,8 @@ components:
         quantity: { type: integer, minimum: 1, description: Тасалбарын тоо, EVENT-ийн хүний дээд тооноос ихгүй. }
     OrderStatus:
       description: >-
-        `reserved` нөөцлөгдсөн, төлбөр хүлээж буй; `paid` төлөгдсөн; `expired` нөөц дуусч Verify.MN төлөгдөөгүйг
-        баталсан (3-р үе). `reserved` атлаа `expiresAt` өнгөрсөн бол суудал суллагдсан, төлбөр эхлүүлэхгүй.
+        `reserved` нөөцлөгдсөн, төлбөр хүлээж буй; `paid` төлөгдсөн (Verify.MN-тэй тулгасан); `expired` нөөц дуусч
+        Verify.MN төлөгдөөгүйг баталсан; хоцорсон төлбөр суудал үлдсэн бол `expired`-ийг `paid` болгоно (D-26). `reserved` атлаа `expiresAt` өнгөрсөн бол суудал суллагдсан, төлбөр эхлүүлэхгүй.
       type: string
       enum: [reserved, paid, expired]
     Order:
@@ -694,6 +779,24 @@ components:
         status: { $ref: '#/components/schemas/OrderStatus', description: Төлөв. }
         expiresAt: { type: string, format: date-time, description: Нөөц дуусах цаг. }
         createdAt: { type: string, format: date-time, description: Үүсгэсэн цаг. }
+    Payment:
+      type: object
+      required: [amount, qrText, qrImage, urls, expiresAt]
+      properties:
+        amount: { type: integer, description: Төлөх дүн, бүхэл төгрөг (захиалгын `amount`). }
+        qrText: { type: string, description: QPay QR-ийн текст; frontend өөрөө QR зурж болно. }
+        qrImage: { type: string, description: QR зураг, base64 PNG. }
+        urls:
+          description: Банкны аппуудын холбоос (утсан дээр шууд нээх).
+          type: array
+          items:
+            type: object
+            required: [name, logo, link]
+            properties:
+              name: { type: string, description: Банкны аппын нэр. }
+              logo: { type: string, description: Логоны URL. }
+              link: { type: string, description: Аппыг нээх холбоос. }
+        expiresAt: { type: string, format: date-time, description: 'Нэхэмжлэх дуусах цаг (24 цаг); суудлын нөөцийн хугацаа биш.' }
     StaffRole:
       description: '`admin` бүх EVENT, тохиргоо, тайланд хандана; `checker` зөвхөн томилогдсон EVENT-ийн QR шалгана.'
       type: string
