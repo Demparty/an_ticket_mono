@@ -28,6 +28,15 @@ function bucketStart(instant: Date, bucket: Bucket): number {
   return ulaanbaatarMidnight(ulaanbaatarDate(instant)).getTime();
 }
 
+/** Longest chart span: a quarter by the hour, ten years by the day; a wider ask is refused, not built. */
+const MAX_SPAN_DAYS = { hour: 93, day: 3660 } as const;
+
+export function seriesFits(span: Period, bucket: Bucket): boolean {
+  return (
+    span.end.getTime() - span.start.getTime() <= MAX_SPAN_DAYS[bucket] * DAY_MS
+  );
+}
+
 export interface Sale {
   soldAt: Date;
   quantity: number;
@@ -43,9 +52,14 @@ export function salesSeries(
   bucket: Bucket,
   span: Period,
 ): { start: Date; tickets: number; revenue: number }[] {
-  const times = sales.map((s) => s.soldAt.getTime());
-  const first = Math.min(span.start.getTime(), ...times);
-  const last = Math.max(span.end.getTime() - 1, ...times);
+  // A loop, not Math.min(...times): spreading many thousand sales overflows the call stack.
+  let first = span.start.getTime();
+  // Never before the start: `from` after the sales window still gets its own zero buckets.
+  let last = Math.max(span.end.getTime() - 1, first);
+  for (const { soldAt } of sales) {
+    first = Math.min(first, soldAt.getTime());
+    last = Math.max(last, soldAt.getTime());
+  }
   const step = bucket === 'hour' ? HOUR_MS : DAY_MS;
   const series = new Map<number, { tickets: number; revenue: number }>();
   // Days are 24 hours: Ulaanbaatar keeps no summer time.
@@ -64,7 +78,7 @@ export function salesSeries(
 /** Sold orders by ticket count, every count from 1 to the buyer limit (or a larger past one) shown. */
 export function quantityCounts(quantities: number[], buyerLimit: number) {
   const counts = Array.from(
-    { length: Math.max(buyerLimit, ...quantities) },
+    { length: quantities.reduce((n, q) => Math.max(n, q), buyerLimit) },
     (_, i) => ({ quantity: i + 1, orders: 0 }),
   );
   for (const q of quantities) counts[q - 1].orders += 1;

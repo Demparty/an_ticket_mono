@@ -283,6 +283,10 @@ describe('GET /payments/verify-mn/callback (p3-callback)', () => {
     });
     expect(again.updatedAt).toEqual(first.updatedAt);
     expect(await statusOf(id)).toEqual({ order: 'paid', payment: 'paid' });
+    // Sold through markPaid: the sale time is recorded (D-39).
+    expect(
+      (await prisma.order.findUniqueOrThrow({ where: { id: id } })).soldAt,
+    ).toBeInstanceOf(Date);
   });
 
   it('trusts Verify.MN over the query: OPEN changes nothing and asks for a retry', async () => {
@@ -413,6 +417,10 @@ describe('hold expiry job (p3-expiry)', () => {
     await lapse(id);
     await settle();
     expect(await statusOf(id)).toEqual({ order: 'paid', payment: 'paid' });
+    // Sold through markPaid: the sale time is recorded (D-39).
+    expect(
+      (await prisma.order.findUniqueOrThrow({ where: { id: id } })).soldAt,
+    ).toBeInstanceOf(Date);
   });
 
   it('expires the order when the PAID amount differs, keeping the payment for reconciliation', async () => {

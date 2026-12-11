@@ -1,10 +1,8 @@
 import ExcelJS from 'exceljs';
-import type { ReportsService } from './reports.service.js';
+import type { ReportsService } from './services/reports.service.js';
 
-type Report = Awaited<ReturnType<ReportsService['report']>>;
-type Orders = Awaited<ReturnType<ReportsService['orders']>>['data'];
-type Tickets = Awaited<ReturnType<ReportsService['tickets']>>['data'];
-type Payments = Awaited<ReturnType<ReportsService['unresolvedPayments']>>;
+/** What ReportsService.workbook reads in one snapshot. */
+type WorkbookData = Awaited<ReturnType<ReportsService['workbook']>>;
 
 const STATUS = {
   reserved: 'Хүлээгдэж буй',
@@ -41,13 +39,13 @@ function sheet(
 }
 
 /** The report as four sheets (D-38): the same numbers as the screen for the same filter. */
-export async function reportWorkbook(
-  eventName: string,
-  report: Report,
-  orders: Orders,
-  tickets: Tickets,
-  payments: Payments,
-): Promise<Buffer> {
+export async function reportWorkbook({
+  eventName,
+  report,
+  orders,
+  tickets,
+  payments,
+}: WorkbookData): Promise<Buffer> {
   const book = new ExcelJS.Workbook();
   const { filter, sales, current, attendance, reconciliation } = report;
   sheet(

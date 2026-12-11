@@ -176,6 +176,10 @@ describe('reconciliation (p3-reconcile)', () => {
       order: 'paid',
       payment: 'issued_manually',
     });
+    // Sold through markPaid: the sale time is recorded (D-39).
+    expect(
+      (await prisma.order.findUniqueOrThrow({ where: { id: orderId } })).soldAt,
+    ).toBeInstanceOf(Date);
     // Sold through markPaid, so tickets are issued; numbering starts at 1 (the seeded paid order has none).
     expect(
       (await prisma.ticket.findMany({ where: { orderId } })).map(

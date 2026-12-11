@@ -199,6 +199,8 @@ describe('GET /events/{eventId}/report (p6-report)', () => {
       ['?from=2026-12-20&to=2026-12-19', 'to'],
       ['?bucket=week', 'bucket'],
       ['?from=2026-12-20&from=2026-12-21', 'from'],
+      ['?from=0001-01-01&to=9999-12-31', 'to'],
+      ['?from=2026-01-01&to=2026-12-31&bucket=hour', 'to'],
     ] as const) {
       const res = await get(`/events/${eventId}/report${query}`);
       expect(res.status).toBe(422);
@@ -226,6 +228,11 @@ describe('GET /events/{eventId}/orders and /tickets (p6-report)', () => {
     });
     const byPhone = await get(`/events/${eventId}/orders?search=8811`);
     expect(byPhone.body).toMatchObject({ meta: { total: 1 } });
+    // Typed as people write it: spaces and the country code are dropped (D-19).
+    const spaced = await get(
+      `/events/${eventId}/orders?search=${encodeURIComponent('+976 8811 2233')}`,
+    );
+    expect(spaced.body).toMatchObject({ meta: { total: 1 } });
     const byEmail = await get(
       `/events/${eventId}/orders?search=95112233@EXAMPLE`,
     );
@@ -283,54 +290,74 @@ describe('GET /events/{eventId}/report.xlsx (p6-excel)', () => {
     await sell(await order(eventId, 8, '88112233'));
     await order(eventId, 2, '95112233');
 
-    const res = await get(`/events/${eventId}/report.xlsx`)
-      .buffer(true)
-      .parse((r, done) => {
-        const chunks: Buffer[] = [];
-        r.on('data', (c: Buffer) => {
-          chunks.push(c);
-        });
-        r.on('end', () => {
-          done(null, Buffer.concat(chunks));
-        });
-      })
-      .expect(200);
-    expect(res.headers['content-type']).toContain('spreadsheetml');
-    expect(res.headers['content-disposition']).toContain('attachment');
-    const file: unknown = res.body;
-    if (!Buffer.isBuffer(file)) throw new Error('expected a file body');
-
-    const book = new ExcelJS.Workbook();
-    await book.xlsx.load(Uint8Array.from(file).buffer);
-    expect(book.worksheets.map((w) => w.name)).toEqual([
-      'Хураангуй',
-      'Захиалга',
-      'Тасалбар',
-      'Тулгалт',
-    ]);
-    const sheet = (name: string) => {
-      const ws = book.getWorksheet(name);
-      if (!ws) throw new Error(`no sheet ${name}`);
-      return ws;
-    };
-    const cells = (name: string, column: number) => {
-      const values: unknown[] = [];
-      sheet(name).eachRow((row, n) => {
-        if (n > 1) values.push(row.getCell(column).value);
-      });
-      return values;
-    };
-    const r = await report(eventId);
-    const labels = cells('Хураангуй', 1);
-    const values = cells('Хураангуй', 2);
-    const summary = (label: string) => values[labels.indexOf(label)];
-    expect(summary('Борлуулсан тасалбар')).toBe(r.sales.tickets);
-    expect(summary('Борлуулалтын орлого, ₮')).toBe(r.sales.revenue);
-    expect(summary('Ирц, %')).toBe(0);
-    expect(cells('Захиалга', 1)).toHaveLength(r.orders.orders);
-    expect(cells('Тасалбар', 1)).toHaveLength(r.sales.tickets);
-    expect(cells('Тулгалт', 1)).toHaveLength(r.reconciliation.payments);
-    const amounts = cells('Захиалга', 7).map(Number);
-    expect(amounts.reduce((a, b) => a + b, 0)).toBe(2_200_000);
+    // Yesterday's sale falls outside a today-only filter: sheet and report must drop it alike.
+    const old = await order(eventId, 4, '91112233');
+    await sell(old);
+    const yesterday = new Date(Date.now() - DAY);
+    await prisma.order.update({
+      where: { id: old },
+      data: { soldAt: yesterday, createdAt: yesterday },
+    });
+    const today = ulaanbaatarDate(new Date());
+    for (const query of ['', `?from=${today}&to=${today}`])
+      await expectWorkbookMatches(eventId, query);
   });
 });
+
+async function expectWorkbookMatches(eventId: string, query: string) {
+  const res = await get(`/events/${eventId}/report.xlsx${query}`)
+    .buffer(true)
+    .parse((r, done) => {
+      const chunks: Buffer[] = [];
+      r.on('data', (c: Buffer) => {
+        chunks.push(c);
+      });
+      r.on('end', () => {
+        done(null, Buffer.concat(chunks));
+      });
+    })
+    .expect(200);
+  expect(res.headers['content-type']).toContain('spreadsheetml');
+  expect(res.headers['content-disposition']).toContain('attachment');
+  const file: unknown = res.body;
+  if (!Buffer.isBuffer(file)) throw new Error('expected a file body');
+
+  const book = new ExcelJS.Workbook();
+  await book.xlsx.load(Uint8Array.from(file).buffer);
+  expect(book.worksheets.map((w) => w.name)).toEqual([
+    'Хураангуй',
+    'Захиалга',
+    'Тасалбар',
+    'Тулгалт',
+  ]);
+  const sheet = (name: string) => {
+    const ws = book.getWorksheet(name);
+    if (!ws) throw new Error(`no sheet ${name}`);
+    return ws;
+  };
+  const cells = (name: string, column: number) => {
+    const values: unknown[] = [];
+    sheet(name).eachRow((row, n) => {
+      if (n > 1) values.push(row.getCell(column).value);
+    });
+    return values;
+  };
+  const r = await report(eventId, query);
+  const labels = cells('Хураангуй', 1);
+  const values = cells('Хураангуй', 2);
+  const summary = (label: string) => values[labels.indexOf(label)];
+  expect(summary('Борлуулсан тасалбар')).toBe(r.sales.tickets);
+  expect(summary('Борлуулалтын орлого, ₮')).toBe(r.sales.revenue);
+  expect(summary('Ирц, %')).toBe(0);
+  expect(cells('Захиалга', 1)).toHaveLength(r.orders.orders);
+  expect(cells('Тасалбар', 1)).toHaveLength(r.sales.tickets);
+  expect(cells('Тулгалт', 1)).toHaveLength(r.reconciliation.payments);
+  const amounts = cells('Захиалга', 7).map(Number);
+  const created = await get(
+    `/events/${eventId}/orders${query}${query ? '&' : '?'}pageSize=200`,
+  );
+  const expected = bodyOf<{ data: { amount: number }[] }>(created).data;
+  expect(amounts.reduce((a, b) => a + b, 0)).toBe(
+    expected.reduce((n, o) => n + o.amount, 0),
+  );
+}

@@ -1,4 +1,5 @@
-import { fieldOf } from '../../platform/input/body.js';
+import type { OrderStatus } from '../../generated/prisma/client.js';
+import { fieldOf, optionalEnum } from '../../platform/input/body.js';
 import { Problem } from '../../platform/problems/problem.js';
 import {
   ulaanbaatarDate,
@@ -6,10 +7,16 @@ import {
 } from '../../platform/time/ulaanbaatar.js';
 import type { Bucket } from '../report-rules.js';
 
-const ORDER_STATUSES = ['reserved', 'paid', 'expired'] as const;
+const ORDER_STATUSES = [
+  'reserved',
+  'paid',
+  'expired',
+] as const satisfies readonly OrderStatus[];
 /** openapi.yaml PageSize. */
 const DEFAULT_PAGE_SIZE = 50;
 const MAX_PAGE_SIZE = 200;
+/** A page past this is a typo, not a table; the regex below allows its six digits. */
+const MAX_PAGE = 100_000;
 /** openapi.yaml search maxLength: an e-mail address at most. */
 const MAX_SEARCH_LENGTH = 254;
 
@@ -37,12 +44,9 @@ function oneOf<T extends string>(
   field: string,
   allowed: readonly T[],
 ): T | undefined {
-  const value = text(query, field);
-  if (value === undefined) return undefined;
-  const match = allowed.find((item) => item === value);
-  if (match === undefined)
-    throw Problem.field(field, 'unknown_value', { allowed });
-  return match;
+  // text() first: optionalEnum alone would call an array or object an unknown value, not a malformed one.
+  text(query, field);
+  return optionalEnum(query, field, allowed);
 }
 
 /** A real calendar day, 2026-12-25: 2026-02-30 is refused, not rolled over. */
@@ -80,7 +84,7 @@ export function parseBucket(query: unknown): Bucket {
 
 export function parsePaging(query: unknown): Paging {
   return {
-    page: count(query, 'page', 1, 100_000),
+    page: count(query, 'page', 1, MAX_PAGE),
     pageSize: count(query, 'pageSize', DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE),
   };
 }

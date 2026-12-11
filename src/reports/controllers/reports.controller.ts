@@ -20,7 +20,7 @@ import {
   parseOrderFilter,
   parsePaging,
 } from '../dto/report-query.dto.js';
-import { reportWorkbook } from '../services/report-workbook.js';
+import { reportWorkbook } from '../report-workbook.js';
 import { ReportsService } from '../services/reports.service.js';
 
 // A malformed id names nothing.
@@ -57,19 +57,8 @@ export class ReportsController {
     @Query() query: unknown,
   ) {
     const dates = parseDates(query);
-    const report = await this.reports.report(eventId, dates, 'day');
-    const [orders, tickets, payments, eventName] = await Promise.all([
-      this.reports.orders(eventId, dates, {}),
-      this.reports.tickets(eventId, { soldIn: dates }),
-      this.reports.unresolvedPayments(eventId),
-      this.reports.eventName(eventId),
-    ]);
     const file = await reportWorkbook(
-      eventName,
-      report,
-      orders.data,
-      tickets.data,
-      payments,
+      await this.reports.workbook(eventId, dates),
     );
     // Who took the buyers' contacts, and when (D-38); the file itself is not kept.
     this.logger.log(
@@ -105,7 +94,7 @@ export class ReportsController {
     const paging = parsePaging(query);
     const { data, total } = await this.reports.tickets(
       eventId,
-      { entered: parseDates(query), attended: parseAttended(query) },
+      { dates: parseDates(query), attended: parseAttended(query) },
       paging,
     );
     return { data, meta: { total, ...paging } };

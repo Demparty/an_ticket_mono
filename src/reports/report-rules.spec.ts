@@ -5,6 +5,7 @@ import {
   periodOf,
   quantityCounts,
   salesSeries,
+  seriesFits,
 } from './report-rules.js';
 
 describe('periodOf', () => {
@@ -49,6 +50,21 @@ describe('salesSeries', () => {
     );
     expect(late).toHaveLength(4);
     expect(late[3].tickets).toBe(1);
+  });
+
+  it('zero-fills a span whose end falls before its start (from after the sales window)', () => {
+    const after = { start: span.end, end: span.start };
+    expect(salesSeries([], 'day', after)).toHaveLength(1);
+  });
+});
+
+describe('seriesFits', () => {
+  it('allows a quarter by the hour and ten years by the day, not more', () => {
+    expect(seriesFits(periodOf('2026-10-01', '2026-12-31'), 'hour')).toBe(true);
+    expect(seriesFits(periodOf('2026-01-01', '2026-12-31'), 'hour')).toBe(
+      false,
+    );
+    expect(seriesFits(periodOf('0001-01-01', '9999-12-31'), 'day')).toBe(false);
   });
 });
 
