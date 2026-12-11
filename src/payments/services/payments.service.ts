@@ -80,4 +80,67 @@ export class PaymentsService {
       throw error;
     }
   }
+
+  /**
+   * A signed callback (D-28): the stored invoice must match, and Verify.MN is asked again; the callback's own
+   * status and amount are never trusted. Only PAID is recorded.
+   */
+  async confirmCallback(orderId: string, invoiceId: string) {
+    const payment = await this.prisma.payment.findUnique({
+      where: { orderId },
+      select: { id: true, invoiceId: true, status: true },
+    });
+    if (!payment) throw new Problem(404, 'not_found');
+    if (payment.invoiceId !== invoiceId) {
+      // A second invoice dropped by invoiceForToken was paid: signed money must not vanish in Verify.MN's retries.
+      this.logger.warn(
+        `Order ${orderId} paid invoice ${invoiceId}, not its ${payment.invoiceId}: needs reconciliation`,
+      );
+      return;
+    }
+    if (payment.status !== 'pending') return;
+    const remote = await this.verifyMn.getInvoice(invoiceId);
+    // Signed PAID but still OPEN there: their lag; 502 makes Verify.MN retry, the expiry job is the backstop.
+    if (remote.status === 'OPEN')
+      throw new Problem(502, 'upstream_unavailable');
+    if (remote.status !== 'PAID' || !remote.paidAt) return;
+    await this.recordPaid(payment.id, remote.amount, remote.paidAt);
+  }
+
+  /**
+   * Records money Verify.MN confirmed, once: the guarded update claims the pending row, so a duplicate or
+   * parallel confirmation waits on it and then finds nothing to do. Claimed as mismatch, it becomes paid only
+   * when the amount matches and the order can be sold (§7, D-26); otherwise it waits for reconciliation (D-24).
+   * Locks the payment row, then the EVENT: every writer of both keeps that order, or deadlocks.
+   */
+  private async recordPaid(
+    paymentId: string,
+    paidAmount: number,
+    paidAt: Date,
+  ) {
+    await this.prisma.$transaction(async (tx) => {
+      const claimed = await tx.payment.updateMany({
+        where: { id: paymentId, status: 'pending' },
+        data: { status: 'mismatch', paidAmount, paidAt },
+      });
+      if (claimed.count === 0) return;
+      const payment = await tx.payment.findUniqueOrThrow({
+        where: { id: paymentId },
+        select: { orderId: true, amount: true },
+      });
+      if (
+        paidAmount === payment.amount &&
+        (await this.orders.markPaid(tx, payment.orderId))
+      ) {
+        await tx.payment.update({
+          where: { id: paymentId },
+          data: { status: 'paid' },
+        });
+        return;
+      }
+      this.logger.warn(
+        `Payment ${paymentId} for order ${payment.orderId} needs reconciliation`,
+      );
+    });
+  }
 }

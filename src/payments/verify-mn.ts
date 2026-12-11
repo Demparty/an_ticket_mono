@@ -20,6 +20,13 @@ export interface Invoice {
   expiresAt: Date;
 }
 
+/** An invoice's state as Verify.MN reports it (verify-mn-api.md §4); `paidAt` is set once PAID. */
+export interface InvoiceStatus {
+  status: 'OPEN' | 'PAID' | 'EXPIRED';
+  amount: number;
+  paidAt: Date | null;
+}
+
 export interface InvoiceRequest {
   /** The order id: Idempotency-Key (the same key returns the same invoice, D-27) and the callback's `order`. */
   orderId: string;
@@ -103,6 +110,15 @@ export class VerifyMn {
     return invoice;
   }
 
+  /** The invoice's state, asked again so a callback's query values are never trusted (D-28). */
+  async getInvoice(invoiceId: string): Promise<InvoiceStatus> {
+    return parseInvoiceStatus(
+      await this.call(`/qpay/invoices/${encodeURIComponent(invoiceId)}`, {
+        method: 'GET',
+      }),
+    );
+  }
+
   private async call(
     path: string,
     init: { method: string; idempotencyKey?: string; body?: object },
@@ -184,4 +200,24 @@ export function parseInvoice(body: unknown): Invoice {
   if (links.length !== urls.length)
     throw new Problem(502, 'upstream_unavailable');
   return { invoiceId, qrText, qrImage, urls: links, expiresAt };
+}
+
+const INVOICE_STATES = ['OPEN', 'PAID', 'EXPIRED'] as const;
+
+/** A status answer, checked field by field; PAID without a valid paidAt is refused. */
+export function parseInvoiceStatus(body: unknown): InvoiceStatus {
+  const status = INVOICE_STATES.find((s) => s === fieldOf(body, 'status'));
+  const amount = fieldOf(body, 'amount');
+  const rawPaidAt = fieldOf(body, 'paidAt');
+  const paidAt = typeof rawPaidAt === 'string' ? new Date(rawPaidAt) : null;
+  if (
+    !status ||
+    typeof amount !== 'number' ||
+    !Number.isSafeInteger(amount) ||
+    amount <= 0 ||
+    (paidAt && Number.isNaN(paidAt.getTime())) ||
+    (status === 'PAID' && !paidAt)
+  )
+    throw new Problem(502, 'upstream_unavailable');
+  return { status, amount, paidAt };
 }

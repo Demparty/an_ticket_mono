@@ -69,8 +69,12 @@ describe('authorization matrix (x-permission)', () => {
     };
 
     if (roles === null) {
-      // Public: the guard lets anyone through.
-      expect([401, 403]).not.toContain(await call());
+      // Public: the guard lets anyone through. The route may still refuse on its own (the callback's signature).
+      const res = await request(server)[method](url);
+      const code = fieldOf(res.body, 'code');
+      expect(['unauthenticated', 'forbidden']).not.toContain(code);
+      if (code !== 'invalid_signature')
+        expect([401, 403]).not.toContain(res.status);
       return;
     }
     expect(await call()).toBe(401);

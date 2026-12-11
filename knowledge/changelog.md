@@ -5,6 +5,15 @@
 
 ## 2026-12-11
 
+### Төлбөрийн callback (`p3-callback`)
+
+- `GET /payments/verify-mn/callback`: `x-verify-signature`-ийг `VERIFY_WEBHOOK_SECRET`-ээр (солих үед таслалаар
+  хэд хэдэн) шалгаж, буруу эсвэл 5 минутаас хуучин бол `401 invalid_signature`. Дараа нь Verify.MN-ээс нэхэмжлэхийг
+  дахин асууж, зөвхөн `PAID` бол бүртгэнэ; query-ийн дүн, төлөвт итгэхгүй.
+- Дүн таарч нөөц хүчинтэй бол захиалга `paid`; нөөц дууссан ч суудал, утасны лимит хүрэлцвэл мөн `paid` (D-26);
+  эс бөгөөс төлбөр `mismatch`, захиалга хэвээр. Давтан ба зэрэг callback нэг л удаа бүртгэгдэнэ.
+- Шинэ env: `VERIFY_WEBHOOK_SECRET` (production-д заавал). Migration байхгүй.
+
 ### Агентын заавар (deepseek-harness-аас)
 
 - `.agents/skills/` шинэ төслийн skill: `an-ticket-pre-push` (verify, migration, push, CI log), `an-ticket-pr`
