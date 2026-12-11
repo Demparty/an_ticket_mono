@@ -177,7 +177,9 @@ describe('sessions', () => {
       .expect(204);
     // This sign-in already drops the logged-out session.
     const live = await signIn(server, 'checker@an.test');
-    expect(await prisma.staffSession.count()).toBe(1);
+    const sessions = () =>
+      prisma.staffSession.count({ where: { staffId: staff.id } });
+    expect(await sessions()).toBe(1);
     const dead = await prisma.staffSession.create({
       data: {
         staffId: staff.id,
@@ -189,7 +191,7 @@ describe('sessions', () => {
     expect(
       await prisma.staffSession.findUnique({ where: { id: dead.id } }),
     ).toBeNull();
-    expect(await prisma.staffSession.count()).toBe(2);
+    expect(await sessions()).toBe(2);
     expect((await me(live.accessToken)).status).toBe(200);
     expect((await refresh(ended.refreshToken)).status).toBe(401);
     expect((await me(next.accessToken)).status).toBe(200);

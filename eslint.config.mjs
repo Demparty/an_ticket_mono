@@ -32,7 +32,7 @@ const importDirection = Object.entries(MODULE_DEPENDENCIES).map(
           {
             patterns: [
               {
-                regex: `^(\\.\\./)+(${forbidden.join('|')})/`,
+                regex: `^(\\./)?(\\.\\./)+(${forbidden.join('|')})(/|$)`,
                 message: `${module} may import only ${allowed.join(', ') || 'no other module'} (.clean/architecture.md).`,
               },
             ],

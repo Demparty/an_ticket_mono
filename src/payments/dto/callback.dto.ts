@@ -10,6 +10,8 @@ export function parseCallbackQuery(order: unknown, invoiceId: unknown) {
     !isUuid(order) ||
     typeof invoiceId !== 'string' ||
     invoiceId.length === 0 ||
+    // NUL would reach PostgreSQL as a 500; it names no invoice.
+    invoiceId.includes('\u0000') ||
     invoiceId.length > MAX_INVOICE_ID_LENGTH
   )
     throw new Problem(404, 'not_found');
