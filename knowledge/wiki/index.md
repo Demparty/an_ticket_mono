@@ -12,3 +12,4 @@
 ## Sources
 
 - [EVENT-ийн төслийн баримтууд](sources/event-docs.md) — Төлөвлөгөө ба бизнесийн дүрэм, `docs/`-д (2026-12-11)
+- [Verify.MN API (QPay, Email)](sources/verify-mn-api.md) — Нэхэмжлэх, callback-ийн гарын үсэг, төлөв, idempotency, хязгаар, Email загвар; Verify.MN-ийн баримтаас (2026-12-11)
