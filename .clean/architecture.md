@@ -24,10 +24,10 @@
 | Хавтас | Агуулга |
 |---|---|
 | `database/` | `PrismaService` (UTC session, асахдаа холбогдоно) |
-| `http/` | `request-id.ts` (`X-Request-Id`); `principal.ts` (`@Public`, `@Roles`, `@CurrentPrincipal`, үүргийн жагсаалт; guard нь `auth`-д) |
+| `http/` | `request-id.ts` (`X-Request-Id`); `client-ip.ts` (дуудагчийн хаяг, IPv6 /64, HMAC түлхүүр `IpKeys`, D-42); `principal.ts` (`@Public`, `@Roles`, `@CurrentPrincipal`, үүргийн жагсаалт; guard нь `auth`-д) |
 | `input/` | `body.ts` (`fieldOf`, текст, boolean, enum, бүхэл тоо, офсеттэй цаг); модулийн `dto/` эдгээрээр parse хийнэ |
 | `time/` | `ulaanbaatar.ts` (цагийг `+08:00`-аар буцаах) |
-| `crypto/` | `sha256.ts` (token, и-мэйл, IP-г hash-аар хадгалах) |
+| `crypto/` | `sha256.ts` (token, и-мэйлийг hash-аар хадгалах); `server-secret.ts` (`TICKET_TOKEN_SECRET`: тасалбарын холбоос ба IP түлхүүр) |
 | `problems/` | `Problem`, `ProblemFilter`, Монгол каталог `messages.mn.json` |
 
 ## Модулиуд (импортын чиглэл дээрээс доош)

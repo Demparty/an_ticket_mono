@@ -88,13 +88,17 @@ model RefreshToken {
   @@map("refresh_token")
 }
 
-/// A failed password check, by the SHA-256 of the email typed; recent ones pause sign-in for that email.
+/// A failed password check, by the SHA-256 of the email typed and the caller's IP key; recent ones pause
+/// sign-in for that email, and for that address (D-42).
 model LoginFailure {
   id       String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
   emailKey String   @map("email_key")
+  /// HMAC of the caller's address block (D-42).
+  ipKey    String   @map("ip_key")
   failedAt DateTime @default(now()) @map("failed_at") @db.Timestamptz(6)
 
   @@index([emailKey, failedAt])
+  @@index([ipKey, failedAt])
   @@map("login_failure")
 }
 
@@ -159,7 +163,7 @@ model Order {
   expiresAt DateTime    @map("expires_at") @db.Timestamptz(6)
   /// SHA-256 of the private link token (D-23); the token itself is never stored.
   tokenHash String      @unique @map("token_hash")
-  /// SHA-256 of the caller's IP, for the 5-orders-per-10-minutes rule (D-22).
+  /// HMAC of the caller's address block, for the per-address limits (D-22, D-42).
   ipKey     String      @map("ip_key")
   payment   Payment?
   tickets   Ticket[]

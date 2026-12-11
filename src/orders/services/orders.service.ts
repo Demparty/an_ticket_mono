@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { randomBytes } from 'node:crypto';
 import type { Event, Order, Prisma } from '../../generated/prisma/client.js';
 import { sha256 } from '../../platform/crypto/sha256.js';
+import { IpKeys } from '../../platform/http/client-ip.js';
 import { PrismaService } from '../../platform/database/prisma.service.js';
 import { Problem } from '../../platform/problems/problem.js';
 import { ulaanbaatarIso } from '../../platform/time/ulaanbaatar.js';
@@ -59,6 +60,7 @@ export class OrdersService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly tickets: TicketsService,
+    private readonly ipKeys: IpKeys,
   ) {}
 
   /**
@@ -66,7 +68,7 @@ export class OrdersService {
    * other's seats and limit. ponytail: one lock per EVENT serialises its orders; fine for one venue's sale.
    */
   async create(eventId: string, input: OrderInput, ip: string) {
-    const ipKey = sha256(ip);
+    const ipKey = this.ipKeys.key(ip);
     const token = randomBytes(32).toString('base64url');
     const order = await this.prisma.$transaction(async (tx) => {
       await checkIpLimit(tx, ipKey);
@@ -82,6 +84,11 @@ export class OrdersService {
         buyerTaken: await heldSeats(tx, eventId, now, input.phone),
         quantity: input.quantity,
       });
+      await checkIpHolds(
+        tx,
+        { eventId, ipKey, now, quantity: input.quantity },
+        event.buyerLimit,
+      );
       const amount = input.quantity * event.price;
       if (amount > MAX_AMOUNT)
         throw Problem.field('quantity', 'out_of_range', {
@@ -205,6 +212,36 @@ function heldSeats(
       _sum: { quantity: true },
     })
     .then((r) => r._sum.quantity ?? 0);
+}
+
+/**
+ * D-42: one address block's running holds in an EVENT stay within one buyer's limit, so fresh phone numbers from
+ * one address cannot hold the hall. Paid orders do not count: they are sales, not holds. 429 until its first
+ * hold ends.
+ */
+async function checkIpHolds(
+  tx: Prisma.TransactionClient,
+  hold: { eventId: string; ipKey: string; now: Date; quantity: number },
+  buyerLimit: number,
+) {
+  const { _sum, _min } = await tx.order.aggregate({
+    where: {
+      eventId: hold.eventId,
+      ipKey: hold.ipKey,
+      status: 'reserved',
+      expiresAt: { gt: hold.now },
+    },
+    _sum: { quantity: true },
+    _min: { expiresAt: true },
+  });
+  if ((_sum.quantity ?? 0) + hold.quantity <= buyerLimit || !_min.expiresAt)
+    return;
+  throw Problem.rateLimited(
+    Math.max(
+      1,
+      Math.ceil((_min.expiresAt.getTime() - hold.now.getTime()) / 1000),
+    ),
+  );
 }
 
 /**

@@ -10,6 +10,7 @@ import {
   Req,
 } from '@nestjs/common';
 import type { Request } from 'express';
+import { clientIp } from '../../platform/http/client-ip.js';
 import { Public } from '../../platform/http/principal.js';
 import { parseAttendeeName } from '../../tickets/dto/attendee.dto.js';
 import { TicketsService } from '../../tickets/services/tickets.service.js';
@@ -46,9 +47,9 @@ export class PublicController {
     @Req() request: Request,
   ) {
     const input = parseOrderInput(body);
-    // req.ip honours TRUST_PROXY (app.setup.ts); without a proxy it is the socket address.
-    const ip = request.ip ?? request.socket.remoteAddress ?? 'unknown';
-    return { data: await this.orders.create(eventId, input, ip) };
+    return {
+      data: await this.orders.create(eventId, input, clientIp(request)),
+    };
   }
 
   @Get('orders/:token')

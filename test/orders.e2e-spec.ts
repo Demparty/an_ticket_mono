@@ -257,6 +257,29 @@ describe('holding seats (§2, D-19, D-20)', () => {
     expect(Number(res.header['retry-after'])).toBeGreaterThan(9 * 60);
     await order(event.id, { ...buyer, quantity: 1 }, '10.9.9.8').expect(201);
   });
+
+  it('keeps one IPv6 /64 within one buyer limit of running holds, whatever the phones; paid orders do not count (D-42)', async () => {
+    const event = await openEvent({ buyerLimit: 4 });
+    const from = (host: string, phone: string, quantity: number) =>
+      order(event.id, { ...buyer, phone, quantity }, `2001:db8:0:7::${host}`);
+    const first = await from('1', '95000001', 3).expect(201);
+    const over = await from('2', '95000002', 2);
+    expect(over.status).toBe(429);
+    expect(Number(over.header['retry-after'])).toBeGreaterThan(14 * 60);
+    await from('3', '95000003', 1).expect(201);
+    // Another /64 is another caller.
+    await order(
+      event.id,
+      { ...buyer, phone: '95000004', quantity: 4 },
+      '2001:db8:0:8::1',
+    ).expect(201);
+    const { id } = bodyOf<{ data: Created }>(first).data.order;
+    await prisma.order.update({
+      where: { id },
+      data: { status: 'paid', soldAt: new Date() },
+    });
+    await from('4', '95000005', 3).expect(201);
+  });
 });
 
 describe('public EVENTs and the private link (D-23)', () => {

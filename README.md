@@ -21,6 +21,23 @@ pnpm start:dev                                  # http://localhost:4000/v1/healt
 API баримт: http://localhost:4000/api/docs (гэрээ JSON-оор `/api/docs-json`). Production-д `API_DOCS=on`-гүй бол
 унтраастай; сайт `openapi/` ба `docs/`-ийг уншдаг тул процессыг repo-ийн root-оос ажиллуулна.
 
+## Production-ийн reverse proxy
+
+App нь IP-ээр захиалга ба нэвтрэлтийг л хязгаарлана (D-22, D-42). `GET /v1/public/*` ба төлбөрийн route-ийн ачааллыг
+proxy барина. `TRUST_PROXY`-г proxy-ийн тоогоор тохируулна. nginx-ийн жишээ:
+
+```nginx
+limit_req_zone $binary_remote_addr zone=public:10m rate=10r/s;
+
+location /v1/public/ {
+  limit_req zone=public burst=20 nodelay;
+  limit_req_status 429;
+  proxy_pass http://app;
+}
+```
+
+Callback-ийн гарын үсэг хүлээн авсан замаар шалгагдана: proxy замын угтвар хасах, query дахин encode хийхгүй.
+
 ## Шалгалт
 
 `pnpm verify` нь Prisma generate, typecheck, oxlint, strict ESLint, OpenAPI lint (Spectral), format, unit ба e2e

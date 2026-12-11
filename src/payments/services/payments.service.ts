@@ -93,8 +93,8 @@ export class PaymentsService {
     if (!payment) throw new Problem(404, 'not_found');
     if (payment.invoiceId !== invoiceId) {
       // A second invoice dropped by invoiceForToken was paid: signed money must not vanish in Verify.MN's retries.
-      this.logger.warn(
-        `Order ${orderId} paid invoice ${invoiceId}, not its ${payment.invoiceId}: needs reconciliation`,
+      this.logger.error(
+        `reconciliation_needed: order ${orderId} paid invoice ${invoiceId}, not its ${payment.invoiceId}`,
       );
       return;
     }
@@ -158,8 +158,8 @@ export class PaymentsService {
         });
         return;
       }
-      this.logger.warn(
-        `Payment ${paymentId} for order ${payment.orderId} needs reconciliation`,
+      this.logger.error(
+        `reconciliation_needed: payment ${paymentId} for order ${payment.orderId}`,
       );
     });
   }
