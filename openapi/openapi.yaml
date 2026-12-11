@@ -46,6 +46,13 @@ info:
     гарна: `GET /payments/reconciliation`. Админ «гараар олгох» (суудал хүрэлцвэл захиалга `paid`) эсвэл «буцаалт
     хийсэн» гэж шалтгаантай нэг удаа шийднэ (D-24, D-30). Систем мөнгө буцаахгүй.
 
+    ## Тасалбар
+
+    Захиалга `paid` болмогц тасалбар бүр EVENT доторх дугаар (`0001`…) ба таах боломжгүй холбоостой үүснэ
+    (D-33, D-34). Захиалгын хуудас `tickets`-д бүгдийг, QR-ийн текстийг (тасалбарын хуудасны URL) өгнө; QR зургийг
+    frontend зурна. Тасалбарын холбоосыг зочинд дамжуулж болно: `GET /public/tickets/{token}` зөвхөн тэр нэг
+    тасалбарыг харуулна, захиалагчийн мэдээлэлгүй. Оролцогчийн нэрийг зөвхөн захиалгын холбоосоор оноож засна (D-31).
+
     ## Хүсэлтийн дугаар
 
     Хариу бүр `X-Request-Id` header-тэй; алдааны `requestId` түүнтэй ижил. Frontend өөрийн
@@ -71,6 +78,9 @@ tags:
   - name: Захиалга
     x-module: orders
     description: Нийтэд харагдах EVENT, худалдан авагчийн захиалга ба хувийн холбоос.
+  - name: Тасалбар
+    x-module: tickets
+    description: Тасалбар, QR, оролцогчийн нэр.
   - name: Төлбөр
     x-module: payments
     description: Verify.MN QPay нэхэмжлэх, төлбөрийн мэдэгдэл, зөрсөн төлбөрийн тулгалт.
@@ -578,6 +588,77 @@ paths:
                 properties:
                   data: { $ref: '#/components/schemas/Order', description: Захиалга. }
         '404': { $ref: '#/components/responses/Problem' }
+  /public/orders/{token}/tickets/{ticketId}/name:
+    parameters:
+      - name: token
+        in: path
+        required: true
+        description: Захиалга үүсэхэд ирсэн хувийн token.
+        schema: { type: string, maxLength: 128 }
+      - name: ticketId
+        in: path
+        required: true
+        description: Тасалбарын id (`tickets[].id`); харагдах дугаар (`number`) биш.
+        schema: { type: string, format: uuid }
+    put:
+      tags: [Тасалбар]
+      operationId: setAttendeeName
+      summary: Оролцогчийн нэр оноох, засах
+      description: >-
+        Зөвхөн захиалгын холбоосоор (D-31); нэрийг trim хийнэ, хоосон бол `422`; `null` бол нэрийг арилгана.
+        Өөр захиалгын эсвэл байхгүй тасалбар, төлөгдөөгүй захиалга (тасалбаргүй) `404 not_found`. Нэвтэрсэн
+        тасалбарын нэр `409 ticket_used` (5-р үеэс).
+      x-permission: null
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [attendeeName]
+              properties:
+                attendeeName: { type: [string, 'null'], minLength: 1, maxLength: 100, description: Оролцогчийн нэр; `null` арилгана. }
+      responses:
+        '200':
+          description: Тасалбар.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/Ticket', description: Тасалбар. }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+  /public/tickets/{token}:
+    parameters:
+      - name: token
+        in: path
+        required: true
+        description: Тасалбарын холбоосын token (QR-ийн URL-ийн сүүлийн хэсэг).
+        schema: { type: string, maxLength: 128 }
+    get:
+      tags: [Тасалбар]
+      operationId: getTicketByToken
+      summary: Зочны тасалбарын хуудас
+      description: >-
+        Зөвхөн энэ нэг тасалбар ба EVENT; захиалагч, бусад тасалбар харагдахгүй. Хуудас нээх нь нэвтрэлт биш (§5).
+        Буруу token `404 not_found`.
+      x-permission: null
+      security: []
+      responses:
+        '200':
+          description: Тасалбар.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/GuestTicket', description: Тасалбар. }
+        '404': { $ref: '#/components/responses/Problem' }
   /public/orders/{token}/payment:
     parameters:
       - name: token
@@ -838,7 +919,7 @@ components:
       enum: [reserved, paid, expired]
     Order:
       type: object
-      required: [id, event, buyer, quantity, unitPrice, amount, status, expiresAt, createdAt]
+      required: [id, event, buyer, quantity, unitPrice, amount, status, expiresAt, createdAt, tickets]
       properties:
         id: { type: string, format: uuid, description: Захиалгын дугаар. }
         event:
@@ -865,6 +946,36 @@ components:
         status: { $ref: '#/components/schemas/OrderStatus', description: Төлөв. }
         expiresAt: { type: string, format: date-time, description: Нөөц дуусах цаг. }
         createdAt: { type: string, format: date-time, description: Үүсгэсэн цаг. }
+        tickets:
+          description: Тасалбарууд, дугаараар эрэмбэлсэн; `paid` болохоос өмнө хоосон.
+          type: array
+          items: { $ref: '#/components/schemas/Ticket' }
+    Ticket:
+      type: object
+      required: [id, number, qrText, attendeeName, usedAt]
+      properties:
+        id: { type: string, format: uuid, description: Тасалбарын id (нэр оноох замд). }
+        number: { type: string, description: 'EVENT доторх дугаар, жишээ нь `0007`.' }
+        qrText: { type: string, description: 'QR-д кодлох текст: тасалбарын хуудасны URL (`.../t/<token>`).' }
+        attendeeName: { type: [string, 'null'], maxLength: 100, description: Оролцогчийн нэр; оноогоогүй бол null. }
+        usedAt: { type: [string, 'null'], format: date-time, description: 'Анхны нэвтрэлтийн цаг; null бол нэр засаж болно (5-р үеэс бөглөгдөнө).' }
+    GuestTicket:
+      type: object
+      required: [number, qrText, attendeeName, usedAt, event]
+      properties:
+        number: { type: string, description: EVENT доторх дугаар. }
+        qrText: { type: string, description: QR-д кодлох текст (энэ хуудасны URL). }
+        attendeeName: { type: [string, 'null'], maxLength: 100, description: Оролцогчийн нэр; оноогоогүй бол null. }
+        usedAt: { type: [string, 'null'], format: date-time, description: Анхны нэвтрэлтийн цаг (5-р үеэс). }
+        event:
+          description: EVENT.
+          type: object
+          required: [id, name, startsAt, location]
+          properties:
+            id: { type: string, format: uuid, description: EVENT-ийн дугаар. }
+            name: { type: string, description: EVENT-ийн нэр. }
+            startsAt: { type: string, format: date-time, description: Эхлэх цаг. }
+            location: { type: string, description: Байршил. }
     Payment:
       type: object
       required: [amount, qrText, qrImage, urls, expiresAt]

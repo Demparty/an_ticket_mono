@@ -39,15 +39,16 @@
 | `docs` | `/api/docs` сайт, бүлгээр татах гэрээ, guide | platform (`main.ts`, `app.env.ts` л дууддаг) | ✅ |
 | `auth` | ажилтны нэвтрэлт, JWT, session, ажилтны бүртгэл, глобал guard (EVENT-ийн томилгоо `events`-д) | platform | ✅ 1-р үе |
 | `events` | EVENT тохиргоо: огноо, багтаамж, захиалгын цонх, үнэ, хүний дээд тоо, түүх, шалгагчийн томилгоо (`staff` хүснэгтээс нэр, үүргийг уншина), суудлын тоолол `seats.ts` (`order` хүснэгтийг уншина; багтаамжийн доод хязгаар, сул суудал) | platform, auth; `order` хүснэгтийг зөвхөн уншина (`seats.ts`) | ✅ 1-р үе |
-| `orders` | нийтийн EVENT ба сул суудал, захиалагч таних (утас), нөөц, хүний лимит, IP хязгаар, захиалгын хувийн холбоос (EVENT-ийн мөрийг `events`-ийн `lockEvent`-ээр түгжинэ) | platform, events | ✅ 2-р үе |
+| `orders` | нийтийн EVENT ба сул суудал, захиалагч таних (утас), нөөц, хүний лимит, IP хязгаар, захиалгын хувийн холбоос (EVENT-ийн мөрийг `events`-ийн `lockEvent`-ээр түгжинэ); `markPaid` тасалбарыг `tickets`-ээр олгоно, захиалгын хуудас тасалбаруудыг `tickets`-ээс авна, нэр оноох route | platform, events, tickets | ✅ 2-р үе |
 | `payments` | Verify.MN QPay нэхэмжлэх (`verify-mn.ts` client: `VERIFY_API_KEY`, `VERIFY_API_URL`; callback хаяг `PUBLIC_API_URL`, гарын үсэг `VERIFY_WEBHOOK_SECRET`), баталгаа тулгах (захиалгыг `orders.markPaid`-аар зарна), нөөц дуусгах job `HoldExpiry` (`orders.lapsedHolds`, `orders.expire`), админы тулгалт (`ReconciliationService`), idempotency, зөрсөн төлбөр | platform, orders | 🟡 3-р үе |
-| `tickets` | тасалбар олгох, QR token, нэг тасалбарын холбоос, оролцогчийн нэр | platform, orders | ⬜ 4-р үе |
+| `tickets` | тасалбар олгох (дуудагчийн transaction-д), QR token (HMAC, D-35), зочны тасалбарын хуудас, оролцогчийн нэр | platform | ⬜ 4-р үе |
 | `delivery` | и-мэйл ажлын төлөв, Verify.MN Email adapter, давталт | platform, tickets | ⬜ 4-р үе |
 | `checkin` | QR шалгалт, нэг удаагийн нэвтрэлт, шалгагчийн scope | platform, auth, tickets | ⬜ 5-р үе |
 | `reports` | тайлангийн нэг тооцоолол; графикийн өгөгдөл ба Excel хоёулаа үүнийг дуудна | platform, бусад модулийн унших query | ⬜ 6-р үе |
 
 Доош чиглэсэн импорт л зөвшөөрөгдөнө; цикл үүсгэхгүй. `orders` нь `payments`-ийг нэрлэхгүй: төлбөр
-баталгаажихад `payments` нь `orders`-ийн «борлуулалт болгох» үйлдлийг нэг transaction дотор дуудна.
+баталгаажихад `payments` нь `orders`-ийн «борлуулалт болгох» үйлдлийг нэг transaction дотор дуудна. `tickets` нь
+`orders`-ийг нэрлэхгүй: `orders.markPaid` тасалбарыг тэр transaction-д олгуулна (D-33), тиймээс бүх paid зам үүгээр дамжина.
 Verify.MN-ийн HTTP дуудлага, хариуны хэлбэр `payments`, `delivery`-ийн adapter файлаас гарахгүй.
 Энэ чиглэлийг механикаар шалгах lint [ledger](ledger.md)-д бүртгэлтэй.
 
@@ -59,4 +60,5 @@ Verify.MN-ийн HTTP дуудлага, хариуны хэлбэр `payments`, 
 - Алдаа RFC 9457; frontend `code`-оор салбарлана, текстийг parse хийхгүй. `X-Request-Id`, `Retry-After`
   header-ийг CORS-оор уншиж болно.
 - Ажилтны token, захиалагч ба тасалбарын холбоосын token log-д бичигдэхгүй.
-- QR-ийн агуулга нь таах боломжгүй token; зургийг frontend эсвэл и-мэйлийн template зурна, token-ийг backend л олгоно.
+- QR-ийн агуулга нь таах боломжгүй token агуулсан тасалбарын хуудасны URL (`<PUBLIC_WEB_URL>/t/<token>`, D-34); зургийг
+  frontend зурна, token-ийг backend л олгоно. Үүдний шалгалт URL-ийн сүүлийн хэсгийг token гэж уншина.

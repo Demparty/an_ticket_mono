@@ -5,6 +5,14 @@
 
 ## 2026-12-11
 
+### 4-р үеийн төлөвлөгөө ба гэрээ (`p4-openapi`)
+
+- Шийдвэр D-31…D-35: оролцогчийн нэр (§8.3 хаагдав), и-мэйл Verify.MN-ийн хариуг хүлээнэ, тасалбар төлбөртэй нэг
+  transaction-д, EVENT доторх дугаар ба QR = тасалбарын хуудасны URL, token-ийг HMAC-аар (DB-д хадгалахгүй).
+- `tasks.json`: p4-openapi, p4-schema, p4-issue, p4-view, p4-names, p4-email (хүлээгдэж буй).
+- OpenAPI: «Тасалбар» хэсэг, `Order.tickets`, `GET /public/tickets/{token}`,
+  `PUT /public/orders/{token}/tickets/{ticketId}/name`.
+
 ### Админы тулгалт (`p3-reconcile`)
 
 - `GET /payments/reconciliation`, `POST /payments/{id}/issue`, `POST /payments/{id}/refund-mark` (зөвхөн admin):
