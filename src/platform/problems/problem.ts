@@ -27,9 +27,23 @@ export class Problem extends HttpException {
     readonly code: ProblemCode,
     readonly detail: string | null = null,
     readonly errors: FieldError[] = [],
-    options: { cause?: unknown } = {},
+    {
+      cause,
+      headers = {},
+    }: { cause?: unknown; headers?: Record<string, string> } = {},
   ) {
-    super(code, status, options);
+    super(code, status, { cause });
+    this.headers = headers;
+  }
+
+  /** Sent with the error, e.g. Retry-After on 429. */
+  readonly headers: Record<string, string>;
+
+  /** 429 telling the client when it may try again. */
+  static rateLimited(retryAfterSeconds: number) {
+    return new Problem(429, 'rate_limited', null, [], {
+      headers: { 'Retry-After': String(retryAfterSeconds) },
+    });
   }
 
   /** 422 naming the one request field at fault. */

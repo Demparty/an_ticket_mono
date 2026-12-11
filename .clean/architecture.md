@@ -24,8 +24,8 @@
 | Хавтас | Агуулга |
 |---|---|
 | `database/` | `PrismaService` (UTC session, асахдаа холбогдоно) |
-| `http/` | `request-id.ts` (`X-Request-Id`) |
-| `input/` | `body.ts` (`fieldOf`); DTO parse-ийн туслахууд энд нэмэгдэнэ |
+| `http/` | `request-id.ts` (`X-Request-Id`); `principal.ts` (`@Public`, `@Roles`, `@CurrentPrincipal`, үүргийн жагсаалт; guard нь `auth`-д) |
+| `input/` | `body.ts` (`fieldOf`, `requireText`, `optionalText`, `optionalBoolean`, `optionalEnum`, `requireEnum`); модулийн `dto/` эдгээрээр parse хийнэ |
 | `problems/` | `Problem`, `ProblemFilter`, Монгол каталог `messages.mn.json` |
 
 ## Модулиуд (импортын чиглэл дээрээс доош)
@@ -35,7 +35,7 @@
 | `platform` | framework glue | — | ✅ |
 | `health` | `/health`, `/version` | platform | ✅ |
 | `docs` | `/api/docs` сайт, бүлгээр татах гэрээ, guide | platform (`main.ts`, `app.env.ts` л дууддаг) | ✅ |
-| `auth` | ажилтны нэвтрэлт, JWT, админ/шалгагч үүрэг, EVENT-ийн томилгоо | platform | ⬜ 1-р үе |
+| `auth` | ажилтны нэвтрэлт, JWT, session, ажилтны бүртгэл, глобал guard (EVENT-ийн томилгоо `events`-д) | platform | ✅ 1-р үе |
 | `events` | EVENT тохиргоо: огноо, багтаамж, захиалгын цонх, үнэ, хүний дээд тоо | platform, auth | ⬜ 1-р үе |
 | `orders` | захиалагч таних, захиалга, нөөц, хүний лимит, захиалагчийн холбоос | platform, events | ⬜ 2-р үе |
 | `payments` | Verify.MN QPay нэхэмжлэх, баталгаа тулгах, idempotency, зөрсөн төлбөр | platform, orders | ⬜ 3-р үе |

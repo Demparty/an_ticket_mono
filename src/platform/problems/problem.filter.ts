@@ -34,6 +34,9 @@ export class ProblemFilter implements ExceptionFilter {
     const response = host.switchToHttp().getResponse<Response>();
     const requestId = requestIdOf(response);
     const body = toProblem(exception, requestId);
+    if (exception instanceof Problem)
+      for (const [name, value] of Object.entries(exception.headers))
+        response.setHeader(name, value);
     if (body.status >= 500 && !(exception instanceof Problem)) {
       // The client sees only the request id; this line is how a reported 500 is found.
       this.logger.error(

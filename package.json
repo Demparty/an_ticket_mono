@@ -13,6 +13,7 @@
     "build": "nest build",
     "start:dev": "nest start --watch",
     "start:prod": "node dist/main",
+    "seed": "node dist/seed",
     "lint": "oxlint --deny-warnings src/ test/",
     "lint:strict": "eslint --max-warnings 0",
     "lint:api": "spectral lint openapi/openapi.yaml --fail-severity=warn",

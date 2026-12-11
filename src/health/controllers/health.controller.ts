@@ -1,5 +1,6 @@
 import { Controller, Get, Header } from '@nestjs/common';
 import { readFileSync } from 'node:fs';
+import { Public } from '../../platform/http/principal.js';
 import { fieldOf } from '../../platform/input/body.js';
 import { detailText } from '../../platform/problems/messages.js';
 import { PrismaService } from '../../platform/database/prisma.service.js';
@@ -14,6 +15,7 @@ const version: unknown = fieldOf(
 );
 
 /** Probes for the proxy and the frontend; no session needed. */
+@Public()
 @Controller()
 export class HealthController {
   constructor(private readonly prisma: PrismaService) {}

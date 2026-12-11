@@ -1,0 +1,250 @@
+import { createHash } from 'node:crypto';
+import type { Server } from 'node:http';
+import request from 'supertest';
+import { PrismaService } from '../src/platform/database/prisma.service.js';
+import { seedAdmin } from '../src/seed.js';
+import {
+  bodyOf,
+  createStaff,
+  createTestApp,
+  resetDatabase,
+  signIn,
+  TEST_PASSWORD,
+  type TestApp,
+  type Tokens,
+} from './app.js';
+
+let app: TestApp;
+let server: Server;
+let prisma: PrismaService;
+
+beforeAll(async () => {
+  app = await createTestApp();
+  server = app.getHttpServer();
+  prisma = app.get(PrismaService);
+});
+beforeEach(() => resetDatabase(prisma));
+afterAll(() => app.close());
+
+const me = (token: string) =>
+  request(server).get('/v1/me').set('Authorization', `Bearer ${token}`);
+const refresh = (refreshToken: string) =>
+  request(server).post('/v1/auth/refresh').send({ refreshToken });
+
+describe('sign-in (D-17)', () => {
+  it('signs in with any letter case and serves /me with the token', async () => {
+    await createStaff(prisma, 'admin');
+    const res = await request(server)
+      .post('/v1/auth/login')
+      .send({ email: ' Admin@AN.test ', password: TEST_PASSWORD });
+    expect(res.status).toBe(200);
+    expect(res.header['cache-control']).toBe('no-store');
+    const { data } = bodyOf<{
+      data: Tokens & { accessTokenExpiresAt: string };
+    }>(res);
+    expect(
+      Date.parse(data.accessTokenExpiresAt) - Date.now(),
+    ).toBeLessThanOrEqual(15 * 60_000);
+    const who = await me(data.accessToken);
+    expect(who.status).toBe(200);
+    expect(who.body).toMatchObject({
+      data: { email: 'admin@an.test', role: 'admin', disabled: false },
+    });
+    expect(JSON.stringify(who.body)).not.toContain('argon2');
+  });
+
+  it('answers wrong password, unknown email and disabled staff with the same 401', async () => {
+    const staff = await createStaff(prisma, 'checker');
+    const attempts = [
+      { email: staff.email, password: 'wrong password!' },
+      { email: 'nobody@an.test', password: TEST_PASSWORD },
+    ];
+    for (const body of attempts) {
+      const res = await request(server).post('/v1/auth/login').send(body);
+      expect(res.status).toBe(401);
+      expect(res.body).toMatchObject({ code: 'invalid_credentials' });
+    }
+    await prisma.staff.update({
+      where: { id: staff.id },
+      data: { disabledAt: new Date() },
+    });
+    const disabled = await request(server)
+      .post('/v1/auth/login')
+      .send({ email: staff.email, password: TEST_PASSWORD });
+    expect(disabled.body).toMatchObject({ code: 'invalid_credentials' });
+  });
+
+  const fail = (email: string) =>
+    request(server)
+      .post('/v1/auth/login')
+      .send({ email, password: 'wrong password!' })
+      .expect(401);
+
+  it('allows a fifth try after 4 failures and pauses the email after 5, even for the right password', async () => {
+    const staff = await createStaff(prisma, 'checker');
+    for (let i = 0; i < 4; i++) await fail(staff.email);
+    await signIn(server, staff.email); // success clears the count
+    for (let i = 0; i < 5; i++) await fail(staff.email);
+    const res = await request(server)
+      .post('/v1/auth/login')
+      .send({ email: staff.email, password: TEST_PASSWORD });
+    expect(res.status).toBe(429);
+    expect(res.body).toMatchObject({ code: 'rate_limited' });
+    expect(Number(res.header['retry-after'])).toBeGreaterThan(14 * 60);
+    expect(await prisma.loginFailure.count()).toBe(5);
+    expect(JSON.stringify(await prisma.loginFailure.findMany())).not.toContain(
+      '@',
+    );
+  });
+
+  it('pauses for 15 minutes from the fifth failure, not from the first', async () => {
+    const staff = await createStaff(prisma, 'checker');
+    const minutesAgo = [14, 13, 12, 11];
+    await prisma.loginFailure.createMany({
+      data: minutesAgo.map((m) => ({
+        emailKey: createHash('sha256').update(staff.email).digest('hex'),
+        failedAt: new Date(Date.now() - m * 60_000),
+      })),
+    });
+    await fail(staff.email);
+    const res = await request(server)
+      .post('/v1/auth/login')
+      .send({ email: staff.email, password: TEST_PASSWORD });
+    expect(res.status).toBe(429);
+    expect(Number(res.header['retry-after'])).toBeGreaterThan(14 * 60);
+  });
+
+  it('answers a malformed email like any wrong one', async () => {
+    const res = await request(server)
+      .post('/v1/auth/login')
+      .send({ email: 'not-an-email', password: TEST_PASSWORD });
+    expect(res.status).toBe(401);
+  });
+
+  it('names the field at fault in a malformed sign-in', async () => {
+    const res = await request(server)
+      .post('/v1/auth/login')
+      .send({ email: 'x@y' });
+    expect(res.status).toBe(422);
+    expect(res.body).toMatchObject({
+      errors: [{ field: 'password', code: 'required' }],
+    });
+  });
+});
+
+describe('sessions', () => {
+  it('rotates refresh tokens and ends the session when a used one comes back', async () => {
+    await createStaff(prisma, 'admin');
+    const first = await signIn(server, 'admin@an.test');
+    const second = await refresh(first.refreshToken);
+    expect(second.status).toBe(200);
+    const pair = bodyOf<{ data: Tokens }>(second).data;
+    expect(pair.refreshToken).not.toBe(first.refreshToken);
+
+    const replay = await refresh(first.refreshToken);
+    expect(replay.status).toBe(401);
+    expect(replay.body).toMatchObject({ code: 'invalid_refresh_token' });
+    // The leak ends the whole session: the newer pair is dead too.
+    expect((await refresh(pair.refreshToken)).status).toBe(401);
+    expect((await me(pair.accessToken)).status).toBe(401);
+  });
+
+  it('refuses an unknown refresh token', async () => {
+    expect((await refresh('not-a-token')).status).toBe(401);
+  });
+
+  it('logout ends the session at once', async () => {
+    await createStaff(prisma, 'checker');
+    const tokens = await signIn(server, 'checker@an.test');
+    await request(server)
+      .post('/v1/auth/logout')
+      .set('Authorization', `Bearer ${tokens.accessToken}`)
+      .expect(204);
+    expect((await me(tokens.accessToken)).status).toBe(401);
+    expect((await refresh(tokens.refreshToken)).status).toBe(401);
+  });
+
+  it('refuses requests without a valid bearer token', async () => {
+    for (const header of [undefined, 'Bearer nonsense', 'Basic abc']) {
+      const req = request(server).get('/v1/me');
+      const res = header ? await req.set('Authorization', header) : await req;
+      expect(res.status).toBe(401);
+      expect(res.body).toMatchObject({ code: 'unauthenticated' });
+    }
+  });
+});
+
+describe('password change', () => {
+  const change = (token: string, body: object) =>
+    request(server)
+      .post('/v1/auth/password/change')
+      .set('Authorization', `Bearer ${token}`)
+      .send(body);
+
+  it('keeps this session, ends the others, and takes the new password', async () => {
+    await createStaff(prisma, 'checker');
+    const here = await signIn(server, 'checker@an.test');
+    const elsewhere = await signIn(server, 'checker@an.test');
+    await change(here.accessToken, {
+      currentPassword: TEST_PASSWORD,
+      newPassword: 'a brand new password',
+    }).expect(204);
+    expect((await me(here.accessToken)).status).toBe(200);
+    expect((await me(elsewhere.accessToken)).status).toBe(401);
+    await signIn(server, 'checker@an.test', 'a brand new password');
+  });
+
+  it.each([
+    [
+      {
+        currentPassword: 'wrong password!',
+        newPassword: 'a brand new password',
+      },
+      'currentPassword',
+      'incorrect',
+    ],
+    [
+      { currentPassword: TEST_PASSWORD, newPassword: TEST_PASSWORD },
+      'newPassword',
+      'unchanged',
+    ],
+    [
+      { currentPassword: TEST_PASSWORD, newPassword: '123456789' },
+      'newPassword',
+      'too_short',
+    ],
+  ])('refuses %j', async (body, field, code) => {
+    await createStaff(prisma, 'checker');
+    const { accessToken } = await signIn(server, 'checker@an.test');
+    const res = await change(accessToken, body);
+    expect(res.status).toBe(422);
+    expect(res.body).toMatchObject({ errors: [{ field, code }] });
+  });
+});
+
+describe('seed (D-17)', () => {
+  const env = {
+    SEED_ADMIN_EMAIL: 'Boss@AN.test',
+    SEED_ADMIN_PASSWORD: 'first admin password',
+  };
+
+  it('creates the first admin once and never resets it', async () => {
+    expect(await seedAdmin(prisma, env)).toBe('created');
+    expect(
+      await seedAdmin(prisma, {
+        ...env,
+        SEED_ADMIN_PASSWORD: 'another password!!',
+      }),
+    ).toBe('exists');
+    await signIn(server, 'boss@an.test', 'first admin password');
+  });
+
+  it('refuses a missing or short password', async () => {
+    await expect(
+      seedAdmin(prisma, { SEED_ADMIN_EMAIL: 'a@b' }),
+    ).rejects.toThrow(/required/);
+    await expect(
+      seedAdmin(prisma, { ...env, SEED_ADMIN_PASSWORD: 'short' }),
+    ).rejects.toThrow(/at least 10/);
+  });
+});

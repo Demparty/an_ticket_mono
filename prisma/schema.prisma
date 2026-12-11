@@ -46,12 +46,52 @@ model Staff {
   name         String
   role         StaffRole
   passwordHash String                  @map("password_hash")
+  /// Set by an admin: the staff member can no longer sign in, and their sessions end (D-17).
+  disabledAt   DateTime?               @map("disabled_at") @db.Timestamptz(6)
   createdAt    DateTime                @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt    DateTime                @updatedAt @map("updated_at") @db.Timestamptz(6)
   assignments  EventAssignment[]
   limitChanges EventBuyerLimitChange[]
+  sessions     StaffSession[]
 
   @@map("staff")
+}
+
+/// One sign-in. Every request checks it, so revoking it ends the access token at once (D-17).
+model StaffSession {
+  id                String         @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  staffId           String         @map("staff_id") @db.Uuid
+  staff             Staff          @relation(fields: [staffId], references: [id], onDelete: Cascade)
+  createdAt         DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  /// Hard end however often the session refreshes.
+  absoluteExpiresAt DateTime       @map("absolute_expires_at") @db.Timestamptz(6)
+  revokedAt         DateTime?      @map("revoked_at") @db.Timestamptz(6)
+  refreshTokens     RefreshToken[]
+
+  @@index([staffId])
+  @@map("staff_session")
+}
+
+/// A refresh token, stored as its SHA-256; each works once.
+model RefreshToken {
+  hash      String       @id
+  sessionId String       @map("session_id") @db.Uuid
+  session   StaffSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  expiresAt DateTime     @map("expires_at") @db.Timestamptz(6)
+  usedAt    DateTime?    @map("used_at") @db.Timestamptz(6)
+
+  @@index([sessionId])
+  @@map("refresh_token")
+}
+
+/// A failed password check, by the SHA-256 of the email typed; recent ones pause sign-in for that email.
+model LoginFailure {
+  id       String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  emailKey String   @map("email_key")
+  failedAt DateTime @default(now()) @map("failed_at") @db.Timestamptz(6)
+
+  @@index([emailKey, failedAt])
+  @@map("login_failure")
 }
 
 /// A checker's access to one EVENT; without a row the checker sees nothing of it.

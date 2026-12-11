@@ -9,11 +9,12 @@ Frontend тусдаа repo-д байх ба зөвхөн `openapi/openapi.yaml` 
 ## Локал ажиллуулах
 
 ```sh
-cp .env.example .env
+cp .env.example .env                            # JWT_PRIVATE_KEY, SEED_ADMIN_* бөглөнө
 createdb an_ticket && createdb an_ticket_test   # эсвэл: docker compose up -d
 pnpm install
 pnpm prisma:generate
 pnpm prisma:deploy
+pnpm build && pnpm seed                         # эхний админ (D-17); дахин ажиллуулахад юу ч өөрчлөхгүй
 pnpm start:dev                                  # http://localhost:4000/v1/health
 ```
 

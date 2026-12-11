@@ -1,5 +1,9 @@
+import type { Server } from 'node:http';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test, type TestingModuleBuilder } from '@nestjs/testing';
+import request from 'supertest';
+import { hashPassword } from '../src/auth/password.js';
+import type { Role } from '../src/platform/http/principal.js';
 import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/app.setup.js';
 import type { PrismaService } from '../src/platform/database/prisma.service.js';
@@ -35,4 +39,41 @@ export async function resetDatabase(prisma: PrismaService) {
     SELECT string_agg(quote_ident(tablename), ', ') AS tables FROM pg_tables
     WHERE schemaname = current_schema() AND tablename <> '_prisma_migrations'`;
   if (tables) await prisma.$executeRawUnsafe(`TRUNCATE ${tables} CASCADE`);
+}
+
+export const TEST_PASSWORD = 'correct horse battery';
+
+/** A staff row straight in the database, password TEST_PASSWORD. */
+export async function createStaff(
+  prisma: PrismaService,
+  role: Role,
+  email = `${role}@an.test`,
+) {
+  return prisma.staff.create({
+    data: {
+      email,
+      name: role === 'admin' ? 'Админ' : 'Шалгагч',
+      role,
+      passwordHash: await hashPassword(TEST_PASSWORD),
+    },
+  });
+}
+
+export interface Tokens {
+  accessToken: string;
+  refreshToken: string;
+}
+
+/** Signs in through the API and returns the token pair. */
+export async function signIn(
+  server: Server,
+  email: string,
+  password = TEST_PASSWORD,
+): Promise<Tokens> {
+  const res = await request(server)
+    .post('/v1/auth/login')
+    .send({ email, password });
+  if (res.status !== 200)
+    throw new Error(`sign-in failed: ${String(res.status)}`);
+  return bodyOf<{ data: Tokens }>(res).data;
 }
