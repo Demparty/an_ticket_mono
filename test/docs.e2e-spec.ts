@@ -37,6 +37,7 @@ describe('setupApiDocs', () => {
         ['staff', 'Ажилтан'],
         ['events', 'EVENT'],
         ['orders', 'Захиалга'],
+        ['tickets', 'Тасалбар'],
         ['payments', 'Төлбөр'],
       ]);
       // One group's contract as a file to download.
