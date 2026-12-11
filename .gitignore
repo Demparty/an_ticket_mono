@@ -6,8 +6,12 @@ dist/
 *.log
 *.tsbuildinfo
 .pnpm-store/
+src/generated/
 # Local Claude Code / agent state
 .claude/
-.agents/
+# Playwright MCP browser snapshots
 .playwright-mcp/
-src/generated/
+# Vendored agent skills (`npx skills add prisma/skills`, see skills-lock.json); project skills under
+# .agents/skills/an-ticket-* are tracked
+.agents/skills/prisma-*/
+.windsurf/
