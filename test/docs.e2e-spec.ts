@@ -36,6 +36,7 @@ describe('setupApiDocs', () => {
         ['auth', 'Нэвтрэлт'],
         ['staff', 'Ажилтан'],
         ['events', 'EVENT'],
+        ['orders', 'Захиалга'],
       ]);
       // One group's contract as a file to download.
       const system = await request(app.getHttpServer()).get(

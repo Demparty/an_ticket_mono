@@ -5,6 +5,12 @@
 
 ## 2026-12-11
 
+### 2-р үеийн API гэрээ (`p2-openapi`)
+
+- `openapi.yaml`: нийтийн EVENT (`/public/events`), захиалга үүсгэх (`POST /public/events/{eventId}/orders`),
+  хувийн холбоосоор төлөв (`/public/orders/{token}`). Frontend энэ гэрээгээр захиалгын хуудсаа эхэлж болно.
+- Шинэ алдааны код: `sales_not_open`, `sales_closed`, `sold_out`, `buyer_limit_reached` (D-21).
+
 ### Swagger-оор локалд шалгасан засвар
 
 - Локал DB дээр Swagger-оор нэвтрэх, EVENT үүсгэх, D-18-ийн алдаа, дээд тооны түүхийг шалгав.
