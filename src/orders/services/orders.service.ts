@@ -12,6 +12,7 @@ import {
   checkHold,
   HOLD_MS,
   latePaymentFits,
+  seatsFit,
   maskEmail,
   maskPhone,
 } from '../order-rules.js';
@@ -98,10 +99,14 @@ export class OrdersService {
 
   /**
    * Sells a paid order inside the payment's transaction (§7): a running hold already owns its seats; a lapsed
-   * one gets them only if seats and the buyer's limit still allow (D-26). False → the payment goes to
-   * reconciliation and the order is left as it is.
+   * one gets them only if seats and the buyer's limit still allow (D-26); `checkBuyerLimit: false` asks for
+   * seats only (D-30). False → not sold, the order is left as it is.
    */
-  async markPaid(tx: Prisma.TransactionClient, orderId: string) {
+  async markPaid(
+    tx: Prisma.TransactionClient,
+    orderId: string,
+    { checkBuyerLimit = true } = {},
+  ) {
     const { eventId } = await tx.order.findUniqueOrThrow({
       where: { id: orderId },
       select: { eventId: true },
@@ -112,17 +117,21 @@ export class OrdersService {
     const now = new Date();
     if (order.status === 'paid') return false;
     const holding = order.status === 'reserved' && order.expiresAt > now;
-    if (
-      !holding &&
-      !latePaymentFits({
+    if (!holding) {
+      const seats = {
         quantity: order.quantity,
         capacity: event.capacity,
-        buyerLimit: event.buyerLimit,
         seatsTaken: await heldSeats(tx, eventId, now),
-        buyerTaken: await heldSeats(tx, eventId, now, order.phone),
-      })
-    )
-      return false;
+      };
+      const fits = checkBuyerLimit
+        ? latePaymentFits({
+            ...seats,
+            buyerLimit: event.buyerLimit,
+            buyerTaken: await heldSeats(tx, eventId, now, order.phone),
+          })
+        : seatsFit(seats);
+      if (!fits) return false;
+    }
     // Guarded against a paid order. The expiry job flips a lapsed hold to expired without the EVENT lock;
     // neither holds seats, so the seat check above covers both.
     const sold = await tx.order.updateMany({

@@ -65,7 +65,11 @@ export type LatePayment = Pick<
   'quantity' | 'capacity' | 'buyerLimit' | 'seatsTaken' | 'buyerTaken'
 >;
 
+/** Whether the order's seats are still free (an admin's manual issue checks only this, D-30). */
+export const seatsFit = (
+  p: Pick<LatePayment, 'quantity' | 'capacity' | 'seatsTaken'>,
+) => p.quantity <= p.capacity - p.seatsTaken;
+
 /** D-26: a payment after the hold lapsed takes its seats only if they and the buyer's limit still allow it. */
 export const latePaymentFits = (p: LatePayment) =>
-  p.quantity <= p.capacity - p.seatsTaken &&
-  p.quantity <= p.buyerLimit - p.buyerTaken;
+  seatsFit(p) && p.quantity <= p.buyerLimit - p.buyerTaken;

@@ -41,19 +41,20 @@ enum StaffRole {
 
 /// A person who signs in: admins see every EVENT, checkers only those they are assigned to (§1).
 model Staff {
-  id           String                  @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  id               String                  @id @default(dbgenerated("uuidv7()")) @db.Uuid
   /// Stored lower-cased so sign-in and uniqueness ignore case.
-  email        String                  @unique
-  name         String
-  role         StaffRole
-  passwordHash String                  @map("password_hash")
+  email            String                  @unique
+  name             String
+  role             StaffRole
+  passwordHash     String                  @map("password_hash")
   /// Set by an admin: the staff member can no longer sign in, and their sessions end (D-17).
-  disabledAt   DateTime?               @map("disabled_at") @db.Timestamptz(6)
-  createdAt    DateTime                @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt    DateTime                @updatedAt @map("updated_at") @db.Timestamptz(6)
-  assignments  EventAssignment[]
-  limitChanges EventBuyerLimitChange[]
-  sessions     StaffSession[]
+  disabledAt       DateTime?               @map("disabled_at") @db.Timestamptz(6)
+  createdAt        DateTime                @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime                @updatedAt @map("updated_at") @db.Timestamptz(6)
+  assignments      EventAssignment[]
+  limitChanges     EventBuyerLimitChange[]
+  sessions         StaffSession[]
+  resolvedPayments Payment[]
 
   @@map("staff")
 }
@@ -172,6 +173,10 @@ enum PaymentStatus {
   pending
   paid
   mismatch
+  /// Admin sold the order by hand (D-24, D-30).
+  issued_manually
+  /// Admin recorded a refund made outside the system (D-24).
+  refund_marked
 
   @@map("payment_status")
 }
@@ -195,8 +200,15 @@ model Payment {
   /// What Verify.MN confirmed, once it did.
   paidAmount       Int?          @map("paid_amount")
   paidAt           DateTime?     @map("paid_at") @db.Timestamptz(6)
+  /// Who resolved a mismatch, when and why; set together, once (D-24).
+  resolvedById     String?       @map("resolved_by") @db.Uuid
+  resolvedBy       Staff?        @relation(fields: [resolvedById], references: [id], onDelete: Restrict)
+  resolvedAt       DateTime?     @map("resolved_at") @db.Timestamptz(6)
+  resolutionReason String?       @map("resolution_reason")
   createdAt        DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt        DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
 
+  @@index([status, paidAt])
+  @@index([resolvedById])
   @@map("payment")
 }
