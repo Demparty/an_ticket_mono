@@ -6,7 +6,7 @@
 
 ## Архитектур
 
-Frontend ба backend тусдаа repo. **Энэ repo зөвхөн backend**: нэг NestJS API, нэг PostgreSQL. Frontend нь зөвхөн энэ API-ийн OpenAPI гэрээгээр холбогдоно. Тусдаа microservice, мобайл апп, QR төхөөрөмж шаардахгүй. Модулийн хил: [.clean/architecture.md](./.clean/architecture.md).
+Frontend ба backend тусдаа repo. **Энэ repo зөвхөн backend**: нэг NestJS API, нэг PostgreSQL. Frontend нь зөвхөн энэ API-ийн OpenAPI гэрээгээр холбогдоно. Тусдаа microservice, мобайл апп, QR төхөөрөмж шаардахгүй. Модулийн хил: [.clean/architecture.md](../.clean/architecture.md).
 
 | Хэсэг | Хариуцлага |
 |---|---|
@@ -23,11 +23,11 @@ AN ERP backend (`../an_erp_backend`)-ийн зохион байгуулалты�
 
 | Файл | Юу байна |
 |---|---|
-| [CLAUDE.md](./CLAUDE.md) (`AGENTS.md` нь түүний symlink) | AI агентын газрын зураг, ажлын мөчлөг, шалгах командууд |
-| [.clean/decisions.md](./.clean/decisions.md) | Эцэслэсэн техникийн ба бизнесийн шийдвэр, шалтгаан |
-| [.clean/architecture.md](./.clean/architecture.md) | Backend модулиуд, импортын чиглэл, frontend-тэй гэрээ |
-| [docs/roadmap.md](./docs/roadmap.md) | Үе шат бүрийн төлөв (✅ 🟡 ⬜) |
-| [docs/tasks.json](./docs/tasks.json) | Одоо хийж буй үеийн ажил бүрийн `id`, `title`, `done_when`, `passes` |
+| [CLAUDE.md](../CLAUDE.md) (`AGENTS.md` нь түүний symlink) | AI агентын газрын зураг, ажлын мөчлөг, шалгах командууд |
+| [.clean/decisions.md](../.clean/decisions.md) | Эцэслэсэн техникийн ба бизнесийн шийдвэр, шалтгаан |
+| [.clean/architecture.md](../.clean/architecture.md) | Backend модулиуд, импортын чиглэл, frontend-тэй гэрээ |
+| [docs/roadmap.md](./roadmap.md) | Үе шат бүрийн төлөв (✅ 🟡 ⬜) |
+| [docs/tasks.json](./tasks.json) | Одоо хийж буй үеийн ажил бүрийн `id`, `title`, `done_when`, `passes` |
 | `openapi/openapi.yaml` | API гэрээ: route, оролт, хариу, шаардлагатай эрх; кодоос өмнө бичнэ (1-р үед үүснэ). Frontend repo үүнийг л дагана. |
 | `knowledge/` | Захиалагчаас ирсэн эх шаардлага (`raw/`), эх сурвалжтай бизнесийн дүрэм (`wiki/`), өдрийн changelog. Эхний гадны баримт ирэхэд үүснэ. |
 

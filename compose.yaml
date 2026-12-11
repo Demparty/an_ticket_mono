@@ -1,0 +1,26 @@
+# Local PostgreSQL 17 for those without Homebrew's: `docker compose up -d`, then use the Docker lines in
+# .env.example. Port 5433, so it can sit beside a local server on 5432.
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: an_ticket
+      POSTGRES_PASSWORD: an_ticket
+      POSTGRES_DB: an_ticket
+    ports: ['5433:5432']
+    volumes:
+      - db:/var/lib/postgresql/data
+    configs:
+      - source: test-db
+        target: /docker-entrypoint-initdb.d/test-db.sql
+    healthcheck:
+      test: ['CMD', 'pg_isready', '-U', 'an_ticket']
+      interval: 2s
+      retries: 15
+
+configs:
+  test-db:
+    content: CREATE DATABASE an_ticket_test OWNER an_ticket;
+
+volumes:
+  db:

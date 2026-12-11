@@ -1,0 +1,26 @@
+import { inject } from 'vitest';
+
+// In a worker, the database global-setup checked wins.
+try {
+  process.env.TEST_DATABASE_URL = inject('testDatabaseUrl');
+} catch {
+  // global-setup itself, in the main process
+}
+try {
+  process.loadEnvFile('.env');
+} catch {
+  // CI provides variables directly
+}
+const databaseUrl = process.env.TEST_DATABASE_URL;
+if (!databaseUrl)
+  throw new Error('TEST_DATABASE_URL is required for e2e tests');
+// Suites truncate tables: refuse anything that is not named as a test database.
+if (!new URL(databaseUrl).pathname.endsWith('_test'))
+  throw new Error(
+    'TEST_DATABASE_URL must name a database ending in _test; e2e wipes it',
+  );
+export const testDatabaseUrl = databaseUrl;
+process.env.DATABASE_URL = testDatabaseUrl;
+// The frontend origin the suites send; any other origin must be refused.
+export const TEST_ORIGIN = 'https://ticket.test';
+process.env.CORS_ORIGINS = TEST_ORIGIN;

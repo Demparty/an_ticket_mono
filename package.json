@@ -1,0 +1,59 @@
+{
+  "name": "an-ticket-backend",
+  "version": "0.1.0",
+  "description": "EVENT ticket backend: orders, QPay payment, QR tickets, check-in and reports (/v1)",
+  "private": true,
+  "license": "UNLICENSED",
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "packageManager": "pnpm@11.17.0",
+  "scripts": {
+    "build": "nest build",
+    "start:dev": "nest start --watch",
+    "start:prod": "node dist/main",
+    "lint": "oxlint --deny-warnings src/ test/",
+    "lint:strict": "eslint --max-warnings 0",
+    "lint:api": "spectral lint openapi/openapi.yaml --fail-severity=warn",
+    "typecheck": "tsc --noEmit",
+    "format": "prettier --write \"src/**/*.ts\" \"test/**/*.ts\"",
+    "format:check": "prettier --check \"src/**/*.ts\" \"test/**/*.ts\"",
+    "prisma:generate": "prisma generate",
+    "prisma:migrate": "prisma migrate dev",
+    "prisma:deploy": "prisma migrate deploy",
+    "test": "vitest run",
+    "test:e2e": "vitest run --config ./vitest.config.e2e.ts",
+    "verify": "pnpm prisma:generate && pnpm typecheck && pnpm lint && pnpm lint:strict && pnpm lint:api && pnpm format:check && pnpm test && pnpm test:e2e"
+  },
+  "dependencies": {
+    "@nestjs/common": "^12.3.2",
+    "@nestjs/config": "^12.1.1",
+    "@nestjs/core": "^12.3.2",
+    "@nestjs/platform-express": "^12.3.2",
+    "@prisma/adapter-pg": "^7.10.1",
+    "@prisma/client": "^7.10.1",
+    "pg": "^8.23.1",
+    "reflect-metadata": "^0.2.2",
+    "rxjs": "^7.8.1"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@nestjs/cli": "^12.0.11",
+    "@nestjs/schematics": "^12.0.0",
+    "@nestjs/testing": "^12.3.2",
+    "@stoplight/spectral-cli": "^6.17.1",
+    "@types/express": "^5.0.0",
+    "@types/node": "^24.0.0",
+    "@types/pg": "^8.23.1",
+    "@types/supertest": "^7.0.0",
+    "eslint": "^10.16.0",
+    "oxlint": "^1.58.0",
+    "prettier": "^3.4.2",
+    "prisma": "^7.10.1",
+    "supertest": "^7.0.0",
+    "typescript": "^6.0.2",
+    "typescript-eslint": "^8.74.0",
+    "vitest": "^4.1.2"
+  }
+}

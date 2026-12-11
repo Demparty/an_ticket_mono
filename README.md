@@ -4,12 +4,29 @@
 QR тасалбараа и-мэйлээр авна; үүдэнд QR-ийг нэг удаа нэвтрүүлнэ; админ борлуулалт, үлдэгдэл, ирцийн тайлан ба Excel авна.
 Frontend тусдаа repo-д байх ба зөвхөн `openapi/openapi.yaml` гэрээгээр холбогдоно.
 
-**Төлөв:** төлөвлөлтийн шат, код хараахан байхгүй.
+**Төлөв:** 1-р үе. Суурь бүтэц бэлэн (`GET /v1/health`, `/v1/version`); бизнесийн модуль хараахан байхгүй.
+
+## Локал ажиллуулах
+
+```sh
+cp .env.example .env
+createdb an_ticket && createdb an_ticket_test   # эсвэл: docker compose up -d
+pnpm install
+pnpm prisma:generate
+pnpm prisma:deploy
+pnpm start:dev                                  # http://localhost:4000/v1/health
+```
+
+## Шалгалт
+
+`pnpm verify` нь Prisma generate, typecheck, oxlint, strict ESLint, OpenAPI lint (Spectral), format, unit ба e2e
+тестийг ажиллуулна (e2e нь `TEST_DATABASE_URL`-ийн өгөгдлийн санг арилгана, нэр нь `_test`-ээр төгсөнө).
+CI мөн ижил командыг PostgreSQL 17 дээр ажиллуулж, дараа нь `pnpm build` хийнэ.
 
 | Баримт | Юу байна |
 |---|---|
-| [EVENT-PLAN.md](EVENT-PLAN.md) | Архитектур, 6 үе шат, хүлээн авах шалгуур, нээлтийн нөхцөл |
-| [EVENT-BUSINESS-LOGIC.md](EVENT-BUSINESS-LOGIC.md) | Эрх, захиалга, төлбөр, тасалбар, үүд, тайлан, төлөвийн шилжилт, нээлттэй шийдвэр |
+| [EVENT-PLAN.md](docs/EVENT-PLAN.md) | Архитектур, 6 үе шат, хүлээн авах шалгуур, нээлтийн нөхцөл |
+| [EVENT-BUSINESS-LOGIC.md](docs/EVENT-BUSINESS-LOGIC.md) | Эрх, захиалга, төлбөр, тасалбар, үүд, тайлан, төлөвийн шилжилт, нээлттэй шийдвэр |
 | [docs/roadmap.md](docs/roadmap.md), [docs/tasks.json](docs/tasks.json) | Үе шат бүрийн төлөв, одоогийн ажлын алхмууд |
 | [.clean/](.clean/README.md) | Эцэслэсэн шийдвэр, модулийн хил |
 | [CLAUDE.md](CLAUDE.md) | AI агентын газрын зураг (`AGENTS.md` нь symlink) |

@@ -10,3 +10,4 @@ dist/
 .claude/
 .agents/
 .playwright-mcp/
+src/generated/

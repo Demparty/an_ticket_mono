@@ -1,0 +1,9 @@
+// Tables arrive with task p1-schema (docs/tasks.json); docs/EVENT-BUSINESS-LOGIC.md §7 lists their states.
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
