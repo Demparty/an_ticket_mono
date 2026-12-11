@@ -1220,7 +1220,7 @@ components:
           properties:
             orders: { type: integer, description: Худалдан авалтын тоо. }
             tickets: { type: integer, description: Борлуулсан тасалбар. }
-            revenue: { type: integer, description: 'Орлого, ₮ (шимтгэлээс өмнө).' }
+            revenue: { type: integer, description: 'Орлого, ₮: бодитоор орсон дүн (гараар олгосонд нэхэмжилснээс өөр байж болно, D-41), шимтгэлээс өмнө.' }
             series:
               description: >-
                 Бүлэг тутам, хоосон нь 0. Хугацаа: `from`..`to`, өгөөгүй бол захиалгын цонхны (`salesOpenAt`..`salesCloseAt`) өдрүүд.

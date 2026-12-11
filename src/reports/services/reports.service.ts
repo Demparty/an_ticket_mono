@@ -166,7 +166,11 @@ export class ReportsService {
       await Promise.all([
         db.order.findMany({
           where: { eventId, status: 'paid', ...(range && { soldAt: range }) },
-          select: { soldAt: true, quantity: true, amount: true },
+          select: {
+            soldAt: true,
+            quantity: true,
+            payment: { select: { paidAmount: true } },
+          },
         }),
         db.order.groupBy({
           by: ['status'],
@@ -185,8 +189,10 @@ export class ReportsService {
         }),
       ]);
     // A paid order always has soldAt (CHECK order_sold_at_when_paid); the type cannot say so.
-    const sold = sales.flatMap((s) =>
-      s.soldAt ? [{ ...s, soldAt: s.soldAt }] : [],
+    // Revenue is the money that came in (D-41): a manual issue may hold another amount than invoiced. Every paid
+    // path sells through a confirmed payment, so paidAmount is there.
+    const sold = sales.flatMap(({ soldAt, quantity, payment }) =>
+      soldAt ? [{ soldAt, quantity, amount: payment?.paidAmount ?? 0 }] : [],
     );
     const count = (status: OrderStatus) => {
       const row = created.find((r) => r.status === status);
