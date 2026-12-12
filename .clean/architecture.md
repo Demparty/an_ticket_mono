@@ -18,6 +18,10 @@
 | `docs/` | Төлөвлөгөө, бизнесийн дүрэм, roadmap, tasks |
 | `knowledge/` | Changelog, гадны эх сурвалжийн wiki |
 | `.github/workflows/ci.yml` | PostgreSQL 17 дээр `pnpm verify`, `pnpm build` |
+| `AGENTS.md` → `CLAUDE.md` | Агентын газрын зураг, нэг файл (symlink); дүрэм энд биш, `.clean/`, `docs/`, skill-д |
+| `.agents/skills/` | Агентын skill-ийн ганц гэр: `an-ticket-*` (git-д), vendored `prisma-*` (`skills-lock.json`, ignore). `.claude/skills`, `.windsurf/skills` нь symlink |
+| `.clean/` | Кодын дүрэм, шийдвэр (D-xx), ledger, модулийн хил ([README](README.md)) |
+| `.claude/napkin.md` | Хувийн ноорог (ignore); хоёр дахь удаа хэрэг болсон сургамж skill эсвэл `CLAUDE.md` руу |
 
 ### `src/platform/`
 

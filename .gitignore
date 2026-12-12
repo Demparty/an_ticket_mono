@@ -7,13 +7,10 @@ dist/
 *.tsbuildinfo
 .pnpm-store/
 src/generated/
-# Local Claude Code / agent state
+# Local agent state; each tool's skills dir is a tracked symlink to .agents/skills (vendored ones: .agents/skills/.gitignore)
 .claude/*
-# Project skills for Claude Code: a symlink to .agents/skills
 !.claude/skills
+.windsurf/*
+!.windsurf/skills
 # Playwright MCP browser snapshots
 .playwright-mcp/
-# Vendored agent skills (`npx skills add prisma/skills`, see skills-lock.json); project skills under
-# .agents/skills/an-ticket-* are tracked
-.agents/skills/prisma-*/
-.windsurf/

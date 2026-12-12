@@ -3,6 +3,15 @@
 Өдөр бүр юу хийгдсэнийг бүлэглэсэн тэмдэглэл. Шинэ нь дээрээ. Дэлгэрэнгүй нь `git log`-д,
 үлдсэн ажил нь [Roadmap](../docs/roadmap.md)-д. Шинэ migration-ыг deploy мөрөнд нэрээр нь бичнэ.
 
+## 2026-12-12
+
+### Агентын тохиргооны цэгцлэлт (`agent-config`)
+
+- `.agents/skills/` skill-ийн ганц гэр: `.windsurf/skills` ч `.claude/skills` шиг түүн рүү заасан нэг symlink, git-д.
+  Vendored `prisma-*` ignore `.agents/skills/.gitignore`-д. Napkin-ий sandbox сургамжууд `an-ticket-pre-push`-ийн
+  «Claude Code sandbox» хэсэгт; prisma skill хуучин schema-г `git show origin/main:`-оос авна. Architecture-ийн Repo
+  хүснэгтэд `AGENTS.md`, `.agents/`, `.clean/`, napkin мөр. Код, migration, env өөрчлөгдөөгүй.
+
 ## 2026-12-11
 
 ### Бүтэн review-ийн засвар (`review-cleanup`)

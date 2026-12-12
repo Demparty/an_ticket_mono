@@ -157,6 +157,12 @@
       "title": "Бүтэн review-ийн засвар: ачааллын 503 busy, алдааны кодын enum, job-ийн index, refresh token цэвэрлэгээ, илүүдэл код",
       "done_when": "unit: P2028 → 503 busy, гэрээний enum = каталог; e2e: хуучирсан refresh token устна; Mermaid ба давхардал хасагдсан; pnpm verify ногоон",
       "passes": true
+    },
+    {
+      "id": "agent-config",
+      "title": "Агентын тохиргооны цэгцлэлт: .agents/skills ганц гэр, .claude/.windsurf symlink, vendor ignore, napkin → skill",
+      "done_when": ".windsurf/skills ба .claude/skills хоёул .agents/skills руу symlink, git-д; prisma-* ignore .agents/skills/.gitignore-д; napkin хоосон; docs-links тест ногоон",
+      "passes": true
     }
   ]
 }

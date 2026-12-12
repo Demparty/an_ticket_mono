@@ -76,7 +76,7 @@ Skill-ийн чиглэл ([D-15](.clean/decisions.md)): хөгжүүлэлт `e
 - **Schema өөрчилсөн бол migration**: e2e эхлэхдээ `schema.prisma` ба `prisma/migrations` зөрвөл унана.
 - **`src/generated/`** нь `pnpm prisma:generate`-ийн гаралт; гараар засахгүй, git-д орохгүй.
 - **Claude Code sandbox дотор**: Postgres-т TCP-ээр л, push, CI log, `pnpm install` — [an-ticket-pre-push](.agents/skills/an-ticket-pre-push/SKILL.md).
-- **Төслийн skill** `.agents/skills/an-ticket-*`-д (git-д); `.claude/skills` нь түүн рүү заасан symlink тул Claude Code олно.
+- **Skill-ийн ганц гэр** `.agents/skills/` ([architecture](.clean/architecture.md#repo)); `.claude/skills`, `.windsurf/skills` нь түүн рүү заасан symlink. Шинэ tool нэмэхэд мөн symlink.
 
 ## Мэдлэг хаана хадгалагдах вэ
 
