@@ -5,6 +5,11 @@
 
 ## 2026-12-12
 
+### Нээлтийн өмнөх үлдэгдлийг бүртгэв
+
+- `docs/tasks.json`-д 7 ажил: `pay-orphan`, `ledger-low` (backend), `frontend-notify`, `deploy-prep`, `launch-verify-mn`,
+  `decide-8-6-8-7`, `retention-job` («Хүлээнэ»: хэрэглэгч, захиалагч). Roadmap-ийн «Нээлт» мөр тэдгээр рүү заана.
+
 ### Агентын тохиргооны цэгцлэлт (`agent-config`)
 
 - `.agents/skills/` skill-ийн ганц гэр: `.windsurf/skills` ч `.claude/skills` шиг түүн рүү заасан нэг symlink, git-д.

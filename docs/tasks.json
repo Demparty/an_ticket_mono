@@ -1,6 +1,6 @@
 {
   "about": "Олон session үргэлжлэх ажлын дараалал. Session бүр passes=false эхний ажлыг авна; done_when биелж, pnpm verify ногоон болсны дараа л passes=true болгоно. Мөрийг нэгтгэх, дахин бичих, устгахгүй; үе бүтэн дуусахад roadmap-д ✅ тавиад жагсаалтыг хоослоно.",
-  "feature": "2-4-р үе: Захиалга, QPay төлбөр, тасалбар ба QR — backend (EVENT-PLAN.md «Хэрэгжүүлэх дараалал»; D-19…D-35)",
+  "feature": "Нээлтийн өмнөх үлдэгдэл (2026-12-12 бүтэн review ба ledger-ээс): p4-email ба доорх ажлууд. Хэрэглэгч/захиалагчийн шийдвэр хүлээдэг ажил «Хүлээнэ:»-ээр эхэлнэ",
   "tasks": [
     {
       "id": "p2-openapi",
@@ -163,6 +163,48 @@
       "title": "Агентын тохиргооны цэгцлэлт: .agents/skills ганц гэр, .claude/.windsurf symlink, vendor ignore, napkin → skill",
       "done_when": ".windsurf/skills ба .claude/skills хоёул .agents/skills руу symlink, git-д; prisma-* ignore .agents/skills/.gitignore-д; napkin хоосон; docs-links тест ногоон",
       "passes": true
+    },
+    {
+      "id": "pay-orphan",
+      "title": "Бүртгэлгүй төлбөр (ledger MEDIUM): callback-ийн нэхэмжлэх хадгалсантай таарахгүй эсвэл payment мөр байхгүй үед Verify.MN-ээс асууж, PAID бол `orphan_payment` хүснэгтэд бичих; тулгалтын жагсаалт ба Excel «Тулгалт»-д харуулах; payment мөргүй захиалгыг job дуусгахаас өмнө Verify.MN-ээс асуух боломжгүй тул invoice үүсгэхээс өмнө payment мөрийг нөөцлөх эсэхийг шийдэх (D-xx)",
+      "done_when": "OpenAPI: ReconciliationCase-д orphan төрөл; migration; e2e: хаягдсан хоёр дахь invoice-ийн PAID callback → orphan мөр, тулгалт ба Excel-д гарна, захиалга өөрчлөгдөхгүй; payment мөргүй захиалгын callback 404 биш бүртгэгдэнэ; decisions.md-д шийдвэр",
+      "passes": false
+    },
+    {
+      "id": "ledger-low",
+      "title": "Ledger-ийн кодын жижиг үлдэгдэл: production-д `VERIFY_WEBHOOK_SECRET` ≥32 тэмдэгт; хүчинтэй callback 5 минутад давтагдвал Verify.MN-ийг нэг л удаа асуух; check-in-д scope 404 body 422-оос өмнө; шалгалтын `title` текстийг `messages.mn.json` руу; захиалгын тоололыг `events/seats.ts`-д нэгтгэж `heldSeats` ба reports `readCurrent`-ийг түүгээр",
+      "done_when": "app.env шалгалт ба unit тест; e2e: давтан callback нэг getInvoice; томилгоогүй EVENT-д буруу body 404; тоололын гурван газар нэг функц, reports e2e хэвээр ногоон; ledger-ийн мөрүүд Completed-д",
+      "passes": false
+    },
+    {
+      "id": "frontend-notify",
+      "title": "Хүлээнэ: frontend-д мэдэгдэх: `503 busy` (Retry-After, ижил body-оор дахин илгээх), `Problem.code` ба `errors[].code` enum, D-42-ийн шинэ 429 (нэвтрэлт хаягаар, хаягийн нөөцийн дээд хэмжээ), Excel «Тасалбар» зарагдсан өдрөөр, `/tickets` нэвтэрсэн өдрөөр шүүдэг",
+      "done_when": "frontend багт мэдэгдсэн (огноо knowledge/changelog.md-д); тэдний асуулт байвал OpenAPI-д тусгасан",
+      "passes": false
+    },
+    {
+      "id": "deploy-prep",
+      "title": "Хүлээнэ: production deploy-ийн бэлтгэл: env `VERIFY_API_KEY`, `VERIFY_WEBHOOK_SECRET`, `TICKET_TOKEN_SECRET` (≥32), `PUBLIC_WEB_URL`, `PUBLIC_API_URL`, `CORS_ORIGINS`, `TRUST_PROXY` (proxy-ийн яг тоо); reverse proxy-д `/v1/public/*` хязгаар (README), callback-ийн замыг угтвар хасахгүй, query дахин encode хийхгүй дамжуулах; migration `20261211050000`…`20261211100000` deploy",
+      "done_when": "production дээр `/health` ok, `/api/docs` унтраастай (`API_DOCS` тохируулаагүй), callback-ийн гарын үсэг нэг туршилтын invoice дээр 204; proxy-ийн 429 нэг удаа харсан",
+      "passes": false
+    },
+    {
+      "id": "launch-verify-mn",
+      "title": "Хүлээнэ: Verify.MN бодит туршилтын гүйлгээ: нэхэмжлэх үүсгэх, бодит төлбөр, callback, тасалбар олголт, QR-аар нэвтрэлт нэг захиалга дээр бүтэн; Email API-ийн хариулт ирвэл p4-email эхлэнэ (D-32)",
+      "done_when": "нэг бодит захиалга paid → тасалбар → admitted; тайлан 1 худалдан авалт харуулна; гарсан зөрүү ledger эсвэл decisions-д",
+      "passes": false
+    },
+    {
+      "id": "decide-8-6-8-7",
+      "title": "Хүлээнэ: захиалагчтай §8.6 (QPay нь Төрийн банкны шууд Gateway-г орлох уу) ба §8.7 (захиалагчийн мэдээллийг EVENT-ээс хойш хэр удаан хадгалах; санал 90 хоног) эцэслэх",
+      "done_when": "хоёр хариулт §8 ба decisions.md-д; 8.7 хадгалах хугацаа тогтвол `retention-job` ажил энд нэмэгдсэн",
+      "passes": false
+    },
+    {
+      "id": "retention-job",
+      "title": "Хүлээнэ (8.7-оос хамаарна): EVENT-ээс хойш N хоногийн дараа захиалагчийн овог, нэр, утас, и-мэйл, оролцогчийн нэрийг арилгаж тоон тайлан үлдээх job; хувийн мэдээлэл агуулсан log-ийн хугацаа",
+      "done_when": "decisions.md-д N; migration хэрэггүй бол тэмдэглэх; e2e: N хоногийн дараа захиалга ба тасалбарын хувийн талбар хоосон, тайлангийн тоо хэвээр; `/public/orders/{token}` арилгасан захиалгад юу буцаахыг гэрээнд",
+      "passes": false
     }
   ]
 }

@@ -14,4 +14,4 @@
 | 4. QR ба Email | 🟡 | QR, холбоос, нэр ✅, гэрээ frontend-д мэдэгдсэн; D-31…D-35. И-мэйл (`p4-email`) Verify.MN-ийн хариуг хүлээнэ (D-32), тиймээс «нэг и-мэйлд 20 холбоос» шалгуур хүртэл үе бүрэн дуусахгүй |
 | 5. Үүд | ✅ | Үүдний QR шалгалт (D-36, D-37); гэрээ frontend-д мэдэгдсэн |
 | 6. Админ тайлан, Excel | ✅ | Тайлан, жагсаалт, Excel (D-38…D-41); гэрээ frontend-д мэдэгдсэн |
-| Нээлт | ⬜ | 8.6, 8.7 ба бодит Verify.MN туршилтын гүйлгээ |
+| Нээлт | ⬜ | [tasks.json](tasks.json): `pay-orphan`, `ledger-low` (код); `frontend-notify`, `deploy-prep`, `launch-verify-mn`, `decide-8-6-8-7`, `retention-job` (хэрэглэгч, захиалагч) |
