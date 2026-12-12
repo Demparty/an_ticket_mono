@@ -17,8 +17,16 @@ TEST_DATABASE_URL="postgresql://$(whoami)@localhost:5432/an_ticket_test" \
 DATABASE_URL="postgresql://$(whoami)@localhost:5432/an_ticket" pnpm -s verify
 ```
 
-Postgres is reached over TCP only, with the user name in the URL (without it: P1010). `pnpm install` inside the
-sandbox needs `--config.virtual-store-dir="$TMPDIR/an-ticket-vstore"`.
+## Claude Code sandbox
+
+- Postgres over TCP only, user name in the URL (without it: P1010). `pnpm install` / `pnpm add` need
+  `--config.virtual-store-dir="$TMPDIR/an-ticket-vstore"` and the `registry.npmjs.org` host.
+- Bash cannot write `.claude/settings*.json`, `.claude/skills`, `.agents/skills`, `.git/config`. Skill files:
+  use the Edit/Write tool. Settings: write the file to the scratchpad and give the user the command.
+- GateGuard asks for facts on the first write of a new file outside `test/**`, `docs/**`, `knowledge/**`,
+  `.clean/**`, `src/**/*.spec.ts`, and on a Bash command whose text looks destructive (a heredoc with `DELETE`):
+  state the facts in one line and retry, or write the file with the Write tool.
+- `open`, `osascript` and processes started by earlier commands are out of reach; say so and give the command.
 
 ## Extra step by change
 
@@ -39,8 +47,7 @@ Also update `docs/tasks.json` (`passes: true` only when `done_when` is proven), 
 ## Commit and push
 
 - Branch off `main` (`feat/…`, `fix/…`, `docs/…`); never push to `main`.
-- `.git/config` is read-only in the sandbox: `git -c user.name=Demparty -c user.email=dev@an.mn commit -m "feat: …"`.
-  No AI name, no `Co-Authored-By`.
+- Commit as `git -c user.name=Demparty -c user.email=dev@an.mn commit -m "feat: …"`. No AI name, no `Co-Authored-By`.
 - Push with `git push origin <branch>`. A 403 naming another account means `gh`'s active account changed; ask
   the user to run `gh auth switch -h github.com -u Demparty`. Never switch it yourself.
 - CI logs: `gh run view --log` cannot write `~/.cache/gh` here. Use
