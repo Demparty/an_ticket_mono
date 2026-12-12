@@ -3,6 +3,7 @@ import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { appLogger, configureApp, listenPort } from './app.setup.js';
 import { apiDocsEnabled, setupApiDocs } from './docs/api-docs.js';
+import { onlineSalesEnabled } from './platform/online-sales.js';
 
 try {
   process.loadEnvFile('.env');
@@ -26,4 +27,4 @@ configureApp(app);
 if (apiDocsEnabled()) setupApiDocs(app);
 app.enableShutdownHooks();
 await app.listen(port);
-app.get(HoldExpiry).start();
+if (onlineSalesEnabled()) app.get(HoldExpiry).start();

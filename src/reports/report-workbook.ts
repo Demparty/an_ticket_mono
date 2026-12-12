@@ -132,11 +132,12 @@ export async function reportWorkbook({
     [
       { header: 'Төлсөн', width: 18, numFmt: TIME },
       { header: 'Нэхэмжлэх', width: 24 },
-      { header: 'Нэхэмжилсэн', width: 14, numFmt: MONEY },
+      { header: 'Хүлээгдэж байсан дүн', width: 24, numFmt: MONEY },
       { header: 'Орсон', width: 14, numFmt: MONEY },
       { header: 'Захиалагч', width: 28 },
       { header: 'Утас', width: 12 },
       { header: 'И-мэйл', width: 28 },
+      { header: 'Төрөл', width: 24 },
     ],
     payments.map((p) => [
       wallTime(p.paidAt),
@@ -146,6 +147,7 @@ export async function reportWorkbook({
       `${p.order.lastName} ${p.order.firstName}`,
       p.order.phone,
       p.order.email,
+      p.status === 'orphan' ? 'Бүртгэлгүй төлбөр' : 'Зөрсөн төлбөр',
     ]),
   );
   return Buffer.from(await book.xlsx.writeBuffer());

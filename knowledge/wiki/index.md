@@ -11,5 +11,5 @@
 
 ## Sources
 
-- [EVENT-ийн төслийн баримтууд](sources/event-docs.md) — Төлөвлөгөө ба бизнесийн дүрэм, `docs/`-д (2026-12-11)
-- [Verify.MN API (QPay, Email)](sources/verify-mn-api.md) — Нэхэмжлэх, callback-ийн гарын үсэг, төлөв, idempotency, хязгаар, Email загвар; Verify.MN-ийн баримтаас (2026-12-11)
+- [EVENT-ийн төслийн баримтууд](sources/event-docs.md) — Төлөвлөгөө ба бизнесийн дүрэм, `docs/`-д (2026-12-12 шинэчлэгдсэн: D-44 Wire.MN, D-45 buyer Google auth)
+- [Verify.MN API (QPay, Email)](sources/verify-mn-api.md) — Нэхэмжлэх, callback-ийн гарын үсэг, төлөв, idempotency, хязгаар, Email загвар; Verify.MN-ийн баримтаас (2026-12-11). Одоогийн төлбөрийн кодын суурь; Wire.MN migration-аар орлогдоно (D-44)

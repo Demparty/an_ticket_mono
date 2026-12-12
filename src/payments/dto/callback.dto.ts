@@ -15,5 +15,5 @@ export function parseCallbackQuery(order: unknown, invoiceId: unknown) {
     invoiceId.length > MAX_INVOICE_ID_LENGTH
   )
     throw new Problem(404, 'not_found');
-  return { orderId: order, invoiceId };
+  return { orderId: order.toLowerCase(), invoiceId };
 }

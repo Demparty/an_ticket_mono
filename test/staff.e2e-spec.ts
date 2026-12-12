@@ -117,19 +117,21 @@ describe('staff accounts (D-17)', () => {
     await signIn(server, checker.email);
   });
 
-  it('refuses an admin disabling or demoting themselves', async () => {
-    for (const body of [{ disabled: true }, { role: 'checker' }]) {
-      const res = await as(admin.token)
+  it.each(['canonical', 'upper'] as const)(
+    'refuses self-disable or demotion with a %s UUID',
+    async (spelling) => {
+      const id = spelling === 'upper' ? admin.id.toUpperCase() : admin.id;
+      for (const body of [{ disabled: true }, { role: 'checker' }]) {
+        const res = await as(admin.token).patch(`/v1/staff/${id}`).send(body);
+        expect(res.status).toBe(409);
+        expect(res.body).toMatchObject({ code: 'own_account' });
+      }
+      await as(admin.token)
         .patch(`/v1/staff/${admin.id}`)
-        .send(body);
-      expect(res.status).toBe(409);
-      expect(res.body).toMatchObject({ code: 'own_account' });
-    }
-    await as(admin.token)
-      .patch(`/v1/staff/${admin.id}`)
-      .send({ name: 'Ахлах' })
-      .expect(200);
-  });
+        .send({ name: 'Ахлах' })
+        .expect(200);
+    },
+  );
 
   it('keeps one active admin when two admins demote each other at once', async () => {
     const other = await createStaff(prisma, 'admin', 'second.admin@an.test');
@@ -147,17 +149,31 @@ describe('staff accounts (D-17)', () => {
     ).toBe(1);
   });
 
-  it('refuses to demote the last active admin (409 last_admin)', async () => {
-    // The race's losing side made certain: its actor was disabled after passing the guard.
-    const actor = await createStaff(prisma, 'admin', 'gone.admin@an.test');
-    await prisma.staff.update({
-      where: { id: actor.id },
-      data: { disabledAt: new Date() },
-    });
-    await expect(
-      app.get(StaffService).update(actor.id, admin.id, { role: 'checker' }),
-    ).rejects.toMatchObject({ status: 409, code: 'last_admin' });
-  });
+  it.each(['canonical', 'upper'] as const)(
+    'preserves the last active admin with a %s UUID',
+    async (spelling) => {
+      // The race's losing side made certain: its actor was disabled after passing the guard.
+      const actor = await createStaff(prisma, 'admin', 'gone.admin@an.test');
+      await prisma.staff.update({
+        where: { id: actor.id },
+        data: { disabledAt: new Date() },
+      });
+      await expect(
+        app
+          .get(StaffService)
+          .update(
+            actor.id,
+            spelling === 'upper' ? admin.id.toUpperCase() : admin.id,
+            { role: 'checker' },
+          ),
+      ).rejects.toMatchObject({ status: 409, code: 'last_admin' });
+      expect(
+        await prisma.staff.count({
+          where: { role: 'admin', disabledAt: null },
+        }),
+      ).toBe(1);
+    },
+  );
 
   it('answers 404 for an unknown or malformed id and 422 for an empty patch', async () => {
     await as(admin.token)

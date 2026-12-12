@@ -27,6 +27,10 @@ export class VerifyMnCallbackController {
     if (!this.signature.isValid(header, req.originalUrl))
       throw new Problem(401, 'invalid_signature');
     const query = parseCallbackQuery(order, invoiceId);
-    await this.payments.confirmCallback(query.orderId, query.invoiceId);
+    await this.payments.confirmCallback(
+      query.orderId,
+      query.invoiceId,
+      header.trim(),
+    );
   }
 }

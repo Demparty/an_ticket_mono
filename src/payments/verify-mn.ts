@@ -1,4 +1,5 @@
 import { Logger } from '@nestjs/common';
+import { onlineSalesEnabled } from '../platform/online-sales.js';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { fieldOf } from '../platform/input/body.js';
 import { Problem } from '../platform/problems/problem.js';
@@ -57,6 +58,8 @@ export class VerifyMn {
    * 502 and invoices carry no callback.
    */
   static fromEnv(env: NodeJS.ProcessEnv = process.env): VerifyMn {
+    if (!onlineSalesEnabled(env))
+      return new VerifyMn(null, DEFAULT_API_URL, null);
     const production = env.NODE_ENV === 'production';
     const apiKey = env.VERIFY_API_KEY?.trim() || null;
     if (!apiKey && production)

@@ -3,6 +3,7 @@ import { visibleTo } from '../../events/services/events.service.js';
 import type { Ticket } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../platform/database/prisma.service.js';
 import type { Principal } from '../../platform/http/principal.js';
+import { checkInTitles } from '../../platform/problems/messages.js';
 import { Problem } from '../../platform/problems/problem.js';
 import { ulaanbaatarIso } from '../../platform/time/ulaanbaatar.js';
 import { gateOpen } from '../check-in-rules.js';
@@ -10,20 +11,12 @@ import type { Scan } from '../dto/check-in.dto.js';
 import { TicketLinks } from '../ticket-links.js';
 import { ticketNumber } from '../ticket-number.js';
 
-const TITLES = {
-  admitted: 'Нэвтрэхийг зөвшөөрөв',
-  already_used: 'Өмнө ашигласан тасалбар',
-  invalid: 'Танигдахгүй тасалбар',
-  wrong_event: 'Өөр EVENT-ийн тасалбар',
-  not_open: 'Шалгалт хараахан эхлээгүй',
-} as const;
-
-type CheckInResult = keyof typeof TITLES;
+type CheckInResult = keyof typeof checkInTitles;
 
 function outcome(result: CheckInResult, ticket?: Ticket) {
   return {
     result,
-    title: TITLES[result],
+    title: checkInTitles[result],
     ticket: ticket
       ? {
           number: ticketNumber(ticket.number),
@@ -51,7 +44,7 @@ export class CheckInService {
   async check(
     principal: Principal,
     eventId: string,
-    scan: Scan,
+    readScan: () => Scan,
     now = new Date(),
   ) {
     const event = await this.prisma.event.findFirst({
@@ -59,6 +52,7 @@ export class CheckInService {
       select: { startsAt: true },
     });
     if (!event) throw new Problem(404, 'not_found');
+    const scan = readScan();
     if (!gateOpen(event.startsAt, now))
       return this.refuse('not_open', eventId, principal);
 

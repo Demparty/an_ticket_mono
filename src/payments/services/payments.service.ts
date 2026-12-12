@@ -1,11 +1,19 @@
 import { Injectable, Logger } from '@nestjs/common';
 import type { Payment } from '../../generated/prisma/client.js';
 import { Prisma } from '../../generated/prisma/client.js';
+import { TicketEmailService } from '../../email/ticket-email.service.js';
 import { OrdersService } from '../../orders/services/orders.service.js';
 import { PrismaService } from '../../platform/database/prisma.service.js';
+import { requireOnlineSales } from '../../platform/online-sales.js';
 import { Problem } from '../../platform/problems/problem.js';
 import { ulaanbaatarIso } from '../../platform/time/ulaanbaatar.js';
+import { CallbackLookups } from '../callback-lookups.js';
 import { VerifyMn } from '../verify-mn.js';
+
+// Invoice creation and a callback can arrive in either order; one invoice must not be in both tables.
+async function lockInvoice(tx: Prisma.TransactionClient, invoiceId: string) {
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('payment-invoice'), hashtext(${invoiceId}))`;
+}
 
 /** The invoice as the buyer's payment screen shows it. */
 function paymentView(payment: Payment) {
@@ -22,19 +30,22 @@ function paymentView(payment: Payment) {
 @Injectable()
 export class PaymentsService {
   private readonly logger = new Logger(PaymentsService.name);
+  private readonly callbackLookups = new CallbackLookups();
 
   constructor(
     private readonly prisma: PrismaService,
     private readonly orders: OrdersService,
     private readonly verifyMn: VerifyMn,
+    private readonly ticketEmail: TicketEmailService,
   ) {}
 
   /**
    * The order's invoice: created once with the order id as Idempotency-Key, so a retry or a parallel request
    * gets the same one from Verify.MN, and the stored row from then on. Only a reserved order whose hold runs.
    */
-  async invoiceForToken(token: string) {
-    const order = await this.orders.findByToken(token);
+  async invoiceForToken(token: string, buyerId: string) {
+    requireOnlineSales();
+    const order = await this.orders.findByToken(token, buyerId);
     if (order.status !== 'reserved' || order.expiresAt <= new Date())
       throw new Problem(409, 'order_not_payable');
     const existing = await this.prisma.payment.findUnique({
@@ -49,16 +60,25 @@ export class PaymentsService {
     });
     try {
       return paymentView(
-        await this.prisma.payment.create({
-          data: {
-            orderId: order.id,
-            invoiceId: invoice.invoiceId,
-            amount: order.amount,
-            qrText: invoice.qrText,
-            qrImage: invoice.qrImage,
-            urls: invoice.urls,
-            invoiceExpiresAt: invoice.expiresAt,
-          },
+        await this.prisma.$transaction(async (tx) => {
+          await lockInvoice(tx, invoice.invoiceId);
+          if (
+            await tx.orphanPayment.findUnique({
+              where: { invoiceId: invoice.invoiceId },
+            })
+          )
+            throw new Problem(409, 'order_not_payable');
+          return tx.payment.create({
+            data: {
+              orderId: order.id,
+              invoiceId: invoice.invoiceId,
+              amount: order.amount,
+              qrText: invoice.qrText,
+              qrImage: invoice.qrImage,
+              urls: invoice.urls,
+              invoiceExpiresAt: invoice.expiresAt,
+            },
+          });
         }),
       );
     } catch (error) {
@@ -82,30 +102,93 @@ export class PaymentsService {
   }
 
   /**
-   * A signed callback (D-28): the stored invoice must match, and Verify.MN is asked again; the callback's own
-   * status and amount are never trusted. Only PAID is recorded.
+   * Verify.MN confirms the signed callback's invoice, never its query values. Only a stored invoice
+   * can sell the order; an unmatched one goes to reconciliation (D-43).
    */
-  async confirmCallback(orderId: string, invoiceId: string) {
+  async confirmCallback(orderId: string, invoiceId: string, signature: string) {
     const payment = await this.prisma.payment.findUnique({
-      where: { orderId },
-      select: { id: true, invoiceId: true, status: true },
+      where: { invoiceId },
+      select: { id: true, orderId: true, status: true },
     });
-    if (!payment) throw new Problem(404, 'not_found');
-    if (payment.invoiceId !== invoiceId) {
-      // A second invoice dropped by invoiceForToken was paid: signed money must not vanish in Verify.MN's retries.
-      this.logger.error(
-        `reconciliation_needed: order ${orderId} paid invoice ${invoiceId}, not its ${payment.invoiceId}`,
-      );
-      return;
+    if (payment) {
+      if (payment.orderId !== orderId) throw new Problem(404, 'not_found');
+      if (payment.status !== 'pending') {
+        await this.sendTicketEmailIfMissing(payment.orderId);
+        return;
+      }
+    } else {
+      const orphan = await this.prisma.orphanPayment.findUnique({
+        where: { invoiceId },
+        select: { orderId: true },
+      });
+      if (orphan) {
+        if (orphan.orderId !== orderId) throw new Problem(404, 'not_found');
+        return;
+      }
+      if (
+        !(await this.prisma.order.findUnique({
+          where: { id: orderId },
+          select: { id: true },
+        }))
+      )
+        throw new Problem(404, 'not_found');
     }
-    if (payment.status !== 'pending') return;
-    const remote = await this.verifyMn.getInvoice(invoiceId);
+    const remote = await this.callbackLookups.read(signature, () =>
+      this.verifyMn.getInvoice(invoiceId),
+    );
     // Signed PAID but still OPEN there: their lag; 502 makes Verify.MN retry (the job may expire the order
     // meanwhile; the retry still sells it if it fits, D-26).
     if (remote.status === 'OPEN')
       throw new Problem(502, 'upstream_unavailable');
     if (remote.status !== 'PAID' || !remote.paidAt) return;
-    await this.recordPaid(payment.id, remote.amount, remote.paidAt);
+    const paymentId =
+      payment?.id ??
+      (await this.registerOrphan({
+        orderId,
+        invoiceId,
+        paidAmount: remote.amount,
+        paidAt: remote.paidAt,
+      }));
+    if (paymentId)
+      await this.recordPaid(paymentId, remote.amount, remote.paidAt);
+  }
+
+  private async registerOrphan(receipt: {
+    orderId: string;
+    invoiceId: string;
+    paidAmount: number;
+    paidAt: Date;
+  }) {
+    const { invoiceId, orderId } = receipt;
+    const result = await this.prisma.$transaction(async (tx) => {
+      await lockInvoice(tx, invoiceId);
+      const payment = await tx.payment.findUnique({
+        where: { invoiceId },
+        select: { id: true, orderId: true },
+      });
+      if (payment) {
+        if (payment.orderId !== orderId) throw new Problem(404, 'not_found');
+        return { paymentId: payment.id };
+      }
+      const orphan = await tx.orphanPayment.findUnique({
+        where: { invoiceId },
+        select: { orderId: true },
+      });
+      if (orphan) {
+        if (orphan.orderId !== orderId) throw new Problem(404, 'not_found');
+        return {};
+      }
+      const stored = await tx.orphanPayment.create({
+        data: receipt,
+        select: { id: true },
+      });
+      return { orphanId: stored.id };
+    });
+    if (result.orphanId)
+      this.logger.error(
+        `reconciliation_needed: orphan payment ${result.orphanId} for order ${orderId}`,
+      );
+    return result.paymentId;
   }
 
   /**
@@ -138,12 +221,12 @@ export class PaymentsService {
     paidAmount: number,
     paidAt: Date,
   ) {
-    await this.prisma.$transaction(async (tx) => {
+    const orderId = await this.prisma.$transaction(async (tx) => {
       const claimed = await tx.payment.updateMany({
         where: { id: paymentId, status: 'pending' },
         data: { status: 'mismatch', paidAmount, paidAt },
       });
-      if (claimed.count === 0) return;
+      if (claimed.count === 0) return null;
       const payment = await tx.payment.findUniqueOrThrow({
         where: { id: paymentId },
         select: { orderId: true, amount: true },
@@ -156,11 +239,31 @@ export class PaymentsService {
           where: { id: paymentId },
           data: { status: 'paid' },
         });
-        return;
+        return payment.orderId;
       }
       this.logger.error(
         `reconciliation_needed: payment ${paymentId} for order ${payment.orderId}`,
       );
+      return null;
     });
+    if (orderId) await this.sendTicketEmail(orderId);
+  }
+
+  private async sendTicketEmail(orderId: string) {
+    try {
+      await this.ticketEmail.sendOrderTickets(orderId);
+    } catch (error) {
+      // Payment is already confirmed; email can be retried by a later paid-path call.
+      this.logger.warn(`Ticket email failed for order ${orderId}`, error);
+    }
+  }
+
+  private async sendTicketEmailIfMissing(orderId: string) {
+    const order = await this.prisma.order.findUnique({
+      where: { id: orderId },
+      select: { status: true, ticketEmailSentAt: true },
+    });
+    if (!order || order.status !== 'paid' || order.ticketEmailSentAt) return;
+    await this.sendTicketEmail(orderId);
   }
 }

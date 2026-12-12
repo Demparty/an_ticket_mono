@@ -1,8 +1,11 @@
 import { corsOrigins, listenPort, trustedProxies } from './app.setup.js';
 import { AccessTokens } from './auth/access-token.js';
 import { apiDocsEnabled } from './docs/api-docs.js';
+import { GoogleIdTokenVerifier } from './auth/buyer/google-id-token.js';
+import { Smtp2Go } from './email/smtp2go.js';
 import { CallbackSignature } from './payments/callback-signature.js';
 import { VerifyMn } from './payments/verify-mn.js';
+import { onlineSalesEnabled } from './platform/online-sales.js';
 import { TicketLinks } from './tickets/ticket-links.js';
 
 /**
@@ -18,10 +21,13 @@ const ENV_RULES: ((env: NodeJS.ProcessEnv) => unknown)[] = [
   corsOrigins,
   trustedProxies,
   apiDocsEnabled,
+  onlineSalesEnabled,
   (env) => AccessTokens.fromEnv(env),
   (env) => VerifyMn.fromEnv(env),
   (env) => CallbackSignature.fromEnv(env),
   (env) => TicketLinks.fromEnv(env),
+  (env) => Smtp2Go.fromEnv(env),
+  (env) => GoogleIdTokenVerifier.fromEnv(env),
 ];
 
 /** ConfigModule's validate hook: returns the environment unchanged, or throws every broken rule at once. */

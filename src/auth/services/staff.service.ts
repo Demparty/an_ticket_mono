@@ -77,8 +77,9 @@ export class StaffService {
    * An admin may not disable or demote themselves, nor the last other active admin (409 `last_admin`), so the
    * system never loses its last way in.
    */
-  async update(actorId: string, staffId: string, patch: StaffPatch) {
-    const staff = await this.find(staffId);
+  async update(actorId: string, targetId: string, patch: StaffPatch) {
+    const staff = await this.find(targetId);
+    const staffId = staff.id;
     if (
       staffId === actorId &&
       (patch.disabled === true || patch.role === 'checker')

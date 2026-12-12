@@ -13,6 +13,7 @@ import {
   createTestApp,
   resetDatabase,
   signIn,
+  signInBuyer,
   type TestApp,
 } from './app.js';
 
@@ -30,6 +31,7 @@ beforeAll(async () => {
 });
 beforeEach(async () => {
   await resetDatabase(prisma);
+  buyerToken = '';
   const a = await createStaff(prisma, 'admin');
   adminId = a.id;
   admin = (await signIn(server, a.email)).accessToken;
@@ -55,9 +57,22 @@ async function event() {
   return created.id;
 }
 
+let buyerToken = '';
+async function buyerAuth() {
+  buyerToken = (
+    await signInBuyer(server, {
+      sub: `buyer-${String(++ip)}`,
+      email: `buyer${String(ip)}@example.mn`,
+      name: 'Buyer',
+    })
+  ).accessToken;
+}
+
 async function order(eventId: string, quantity: number, phone = '99112233') {
+  if (!buyerToken) await buyerAuth();
   const res = await request(server)
     .post(`/v1/public/events/${eventId}/orders`)
+    .set('Authorization', `Bearer ${buyerToken}`)
     .set('X-Forwarded-For', `10.2.0.${String(++ip % 250)}`)
     .send({
       lastName: 'Бат',
@@ -337,6 +352,15 @@ describe('GET /events/{eventId}/report.xlsx (p6-excel)', () => {
     await prisma.order.update({
       where: { id: old },
       data: { soldAt: yesterday, createdAt: yesterday },
+    });
+    const orphanOrder = await order(eventId, 1, '90112233');
+    await prisma.orphanPayment.create({
+      data: {
+        invoiceId: `inv-orphan-${orphanOrder}`,
+        orderId: orphanOrder,
+        paidAmount: 50_000,
+        paidAt: new Date(),
+      },
     });
     const today = ulaanbaatarDate(new Date());
     const log = vi.spyOn(Logger.prototype, 'log');

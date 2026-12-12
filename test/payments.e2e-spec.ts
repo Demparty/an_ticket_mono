@@ -21,12 +21,14 @@ import {
   createTestApp,
   resetDatabase,
   signIn,
+  signInBuyer,
   type TestApp,
 } from './app.js';
 
 /** Verify.MN as the tests need it: counts calls, answers one invoice per Idempotency-Key, or fails on demand. */
 class FakeVerifyMn {
   calls: InvoiceRequest[] = [];
+  lookups: string[] = [];
   failing = false;
   /** What GET /qpay/invoices/{id} answers; an unknown invoice is OPEN. */
   states = new Map<string, InvoiceStatus>();
@@ -45,6 +47,7 @@ class FakeVerifyMn {
   }
 
   getInvoice(invoiceId: string): Promise<InvoiceStatus> {
+    this.lookups.push(invoiceId);
     if (this.failing)
       return Promise.reject(new Problem(502, 'upstream_unavailable'));
     return Promise.resolve(
@@ -79,8 +82,10 @@ beforeAll(async () => {
 beforeEach(async () => {
   await resetDatabase(prisma);
   verifyMn.calls = [];
+  verifyMn.lookups = [];
   verifyMn.failing = false;
   verifyMn.states.clear();
+  buyerToken = '';
 });
 afterAll(() => app.close());
 
@@ -103,14 +108,24 @@ async function openEvent(capacity = 100) {
   return event.id;
 }
 
+let buyerToken = '';
+
+async function buyerAuth(email = 'buyer@example.mn', sub = 'buyer-sub-1') {
+  const session = await signInBuyer(server, { sub, email, name: 'Buyer' });
+  buyerToken = session.accessToken;
+  return buyerToken;
+}
+
 /** A fresh reserved order for 3 seats through the API; returns its token and id. */
 async function reservedOrder(
   eventId?: string,
   phone = '99112233',
   quantity = 3,
 ) {
+  if (!buyerToken) await buyerAuth();
   const res = await request(server)
     .post(`/v1/public/events/${eventId ?? (await openEvent())}/orders`)
+    .set('Authorization', `Bearer ${buyerToken}`)
     .set('X-Forwarded-For', `10.1.0.${String(++ip % 250)}`)
     .send({
       lastName: 'Бат',
@@ -124,9 +139,14 @@ async function reservedOrder(
 }
 
 const pay = (token: string) =>
-  request(server).post(`/v1/public/orders/${token}/payment`);
+  request(server)
+    .post(`/v1/public/orders/${token}/payment`)
+    .set('Authorization', `Bearer ${buyerToken}`);
 
 describe('POST /public/orders/{token}/payment (p3-invoice)', () => {
+  beforeEach(async () => {
+    await buyerAuth();
+  });
   it('creates one invoice for the order amount and returns it again on repeat', async () => {
     const { token, order } = await reservedOrder();
     const first = await pay(token).expect(200);
@@ -234,6 +254,10 @@ async function invoicedOrder(
   return { token, id: order.id };
 }
 
+/** Stored invoice for the order. */
+const paymentOf = (orderId: string) =>
+  prisma.payment.findUniqueOrThrow({ where: { orderId } });
+
 const statusOf = async (orderId: string) => ({
   order: (await prisma.order.findUniqueOrThrow({ where: { id: orderId } }))
     .status,
@@ -265,7 +289,9 @@ describe('GET /payments/verify-mn/callback (p3-callback)', () => {
       expect(res.body).toMatchObject({ code: 'invalid_signature' });
     }
     // Neither a bad callback nor the buyer returning to the site marks the order paid.
-    const view = await request(server).get(`/v1/public/orders/${token}`);
+    const view = await request(server)
+      .get(`/v1/public/orders/${token}`)
+      .set('Authorization', `Bearer ${buyerToken}`);
     expect(view.body).toMatchObject({ data: { status: 'reserved' } });
     expect(await statusOf(id)).toEqual({
       order: 'reserved',
@@ -291,6 +317,10 @@ describe('GET /payments/verify-mn/callback (p3-callback)', () => {
     });
     expect(again.updatedAt).toEqual(first.updatedAt);
     expect(await statusOf(id)).toEqual({ order: 'paid', payment: 'paid' });
+    // Same signed delivery is looked up once (ledger-low): Verify.MN is asked again only by a fresh signature.
+    expect(
+      verifyMn.lookups.filter((invoiceId) => invoiceId === `inv-${id}`),
+    ).toHaveLength(1);
     // Sold through markPaid: the sale time is recorded (D-39).
     expect(
       (await prisma.order.findUniqueOrThrow({ where: { id: id } })).soldAt,
@@ -375,9 +405,38 @@ describe('GET /payments/verify-mn/callback (p3-callback)', () => {
     });
   });
 
-  it('takes another invoice of the order without paying it, 404 for an unknown order, 502 when Verify.MN is down', async () => {
+  it('records an unmatched paid invoice as an orphan, once and without touching the order', async () => {
     const { id } = await invoicedOrder();
+    const payment = await paymentOf(id);
+    const amount = 150_000;
+    verifyMn.states.set('inv-other', {
+      status: 'PAID',
+      amount,
+      paidAt: new Date(),
+    });
+    const dupes = await Promise.all([
+      callback(id, { invoiceId: 'inv-other' }),
+      callback(id, { invoiceId: 'inv-other' }),
+    ]);
+    expect(dupes.map((r) => r.status)).toEqual([204, 204]);
+    expect(await statusOf(id)).toEqual({
+      order: 'reserved',
+      payment: 'pending',
+    });
+    expect(
+      await prisma.orphanPayment.findMany({
+        where: { invoiceId: 'inv-other' },
+      }),
+    ).toMatchObject([{ orderId: id, paidAmount: amount }]);
     await callback(id, { invoiceId: 'inv-other' }).expect(204);
+    expect(
+      await prisma.orphanPayment.count({ where: { invoiceId: 'inv-other' } }),
+    ).toBe(1);
+    expect(await paymentOf(id)).toMatchObject({
+      status: 'pending',
+      paidAmount: null,
+    });
+    expect(payment.status).toBe('pending');
     await callback('not-a-uuid', { invoiceId: 'x' }).expect(404);
     await callback('00000000-0000-7000-8000-000000000000').expect(404);
     verifyMn.failing = true;
@@ -385,6 +444,30 @@ describe('GET /payments/verify-mn/callback (p3-callback)', () => {
     expect(await statusOf(id)).toEqual({
       order: 'reserved',
       payment: 'pending',
+    });
+  });
+
+  it('records an orphan when the order has no payment row', async () => {
+    const { order } = await reservedOrder();
+    verifyMn.states.set('inv-orphan', {
+      status: 'PAID',
+      amount: 150_000,
+      paidAt: new Date(),
+    });
+    await callback(order.id, { invoiceId: 'inv-orphan' }).expect(204);
+    expect(
+      await prisma.order.findUniqueOrThrow({ where: { id: order.id } }),
+    ).toMatchObject({ status: 'reserved' });
+    expect(
+      await prisma.payment.findUnique({ where: { orderId: order.id } }),
+    ).toBeNull();
+    expect(
+      await prisma.orphanPayment.findUnique({
+        where: { invoiceId: 'inv-orphan' },
+      }),
+    ).toMatchObject({
+      orderId: order.id,
+      paidAmount: 150_000,
     });
   });
 });
@@ -548,7 +631,9 @@ describe('tickets on payment (p4-issue)', () => {
   it('shows each ticket on the paid order page with its own QR, none before (p4-view)', async () => {
     const eventId = await openEvent();
     const { token, order } = await reservedOrder(eventId, '99112233', 20);
-    const before = await request(server).get(`/v1/public/orders/${token}`);
+    const before = await request(server)
+      .get(`/v1/public/orders/${token}`)
+      .set('Authorization', `Bearer ${buyerToken}`);
     expect(before.body).toMatchObject({ data: { tickets: [] } });
     await pay(token).expect(200);
     verifyMn.states.set(`inv-${order.id}`, {
@@ -559,6 +644,7 @@ describe('tickets on payment (p4-issue)', () => {
     await callback(order.id).expect(204);
     const page = await request(server)
       .get(`/v1/public/orders/${token}`)
+      .set('Authorization', `Bearer ${buyerToken}`)
       .expect(200);
     const { tickets } = bodyOf<{
       data: {
@@ -619,13 +705,16 @@ describe('tickets on payment (p4-issue)', () => {
     const name = (ticketId: string, attendeeName: unknown, link = token) =>
       request(server)
         .put(`/v1/public/orders/${link}/tickets/${ticketId}/name`)
+        .set('Authorization', `Bearer ${buyerToken}`)
         .send({ attendeeName });
 
     const named = await name(mine.id, '\t Сараа\n').expect(200);
     expect(named.body).toMatchObject({
       data: { id: mine.id, number: '0001', attendeeName: 'Сараа' },
     });
-    const page = await request(server).get(`/v1/public/orders/${token}`);
+    const page = await request(server)
+      .get(`/v1/public/orders/${token}`)
+      .set('Authorization', `Bearer ${buyerToken}`);
     expect(page.body).toMatchObject({
       data: { tickets: [{ attendeeName: 'Сараа' }, { attendeeName: null }] },
     });
@@ -688,13 +777,16 @@ describe('tickets on payment (p4-issue)', () => {
       })
       .expect(200);
 
-    const page = await request(server).get(`/v1/public/orders/${token}`);
+    const page = await request(server)
+      .get(`/v1/public/orders/${token}`)
+      .set('Authorization', `Bearer ${buyerToken}`);
     expect(
       bodyOf<{ data: { tickets: { usedAt: string | null }[] } }>(page).data
         .tickets[0].usedAt,
     ).toMatch(/\+08:00$/);
     const rename = await request(server)
       .put(`/v1/public/orders/${token}/tickets/${ticket.id}/name`)
+      .set('Authorization', `Bearer ${buyerToken}`)
       .send({ attendeeName: 'Сараа' });
     expect(rename.status).toBe(409);
     expect(rename.body).toMatchObject({ code: 'ticket_used' });
@@ -706,6 +798,7 @@ describe('tickets on payment (p4-issue)', () => {
       .put(
         `/v1/public/orders/${token}/tickets/00000000-0000-7000-8000-000000000000/name`,
       )
+      .set('Authorization', `Bearer ${buyerToken}`)
       .send({ attendeeName: 'Сараа' })
       .expect(404);
   });

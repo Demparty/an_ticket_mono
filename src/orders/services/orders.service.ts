@@ -5,12 +5,13 @@ import { sha256 } from '../../platform/crypto/sha256.js';
 import { IpKeys } from '../../platform/http/client-ip.js';
 import { PrismaService } from '../../platform/database/prisma.service.js';
 import { MAX_INTEGER } from '../../platform/input/body.js';
+import { requireOnlineSales } from '../../platform/online-sales.js';
 import { Problem } from '../../platform/problems/problem.js';
 import { ulaanbaatarIso } from '../../platform/time/ulaanbaatar.js';
 import type { OrderInput } from '../dto/order.dto.js';
 import { lockEvent } from '../../events/services/events.service.js';
 import { TicketsService } from '../../tickets/services/tickets.service.js';
-import { seatHolding } from '../../events/services/seats.js';
+import { seatCounts } from '../../events/services/seats.js';
 import {
   checkHold,
   HOLD_MS,
@@ -66,7 +67,13 @@ export class OrdersService {
    * Holds the whole quantity for 15 minutes or nothing. The EVENT row is locked so concurrent orders count each
    * other's seats and limit. ponytail: one lock per EVENT serialises its orders; fine for one venue's sale.
    */
-  async create(eventId: string, input: OrderInput, ip: string) {
+  async create(
+    eventId: string,
+    input: OrderInput,
+    ip: string,
+    buyerId: string,
+  ) {
+    requireOnlineSales();
     const ipKey = this.ipKeys.key(ip);
     const token = randomBytes(32).toString('base64url');
     const order = await this.prisma.$transaction(async (tx) => {
@@ -98,6 +105,7 @@ export class OrdersService {
         data: {
           ...input,
           eventId,
+          buyerId,
           unitPrice: event.price,
           amount,
           expiresAt: new Date(now.getTime() + HOLD_MS),
@@ -180,17 +188,30 @@ export class OrdersService {
     });
   }
 
+  async listMine(buyerId: string) {
+    const orders = await this.prisma.order.findMany({
+      where: { buyerId },
+      include: { event: true },
+      orderBy: { createdAt: 'desc' },
+    });
+    return Promise.all(
+      orders.map(async (order) =>
+        orderView(order, await this.tickets.forOrder(order.id)),
+      ),
+    );
+  }
+
   /** 404 for any token that names no order; the token is never logged or stored. */
-  async getByToken(token: string) {
-    const order = await this.findByToken(token);
+  async getByToken(token: string, buyerId: string) {
+    const order = await this.findByToken(token, buyerId);
     return orderView(order, await this.tickets.forOrder(order.id));
   }
 
   /** The order behind a private link, or 404. */
-  async findByToken(token: string) {
+  async findByToken(token: string, buyerId: string) {
     if (token.length > MAX_TOKEN_LENGTH) throw new Problem(404, 'not_found');
     const order = await this.prisma.order.findUnique({
-      where: { tokenHash: sha256(token) },
+      where: { tokenHash: sha256(token), buyerId },
       include: { event: true },
     });
     if (!order) throw new Problem(404, 'not_found');
@@ -199,18 +220,14 @@ export class OrdersService {
 }
 
 /** Seats paid or under a valid hold in the EVENT, or only this phone's when given. */
-function heldSeats(
+async function heldSeats(
   tx: Prisma.TransactionClient,
   eventId: string,
   now: Date,
   phone?: string,
 ) {
-  return tx.order
-    .aggregate({
-      where: { eventId, ...seatHolding(now), ...(phone ? { phone } : {}) },
-      _sum: { quantity: true },
-    })
-    .then((r) => r._sum.quantity ?? 0);
+  const counts = await seatCounts(tx, { eventId, phone }, now);
+  return counts.reduce((sum, row) => sum + row.seats, 0);
 }
 
 /**

@@ -8,8 +8,8 @@ info:
 
     ## Эрх
 
-    Үйлдэл бүрийн `x-permission` нь дуудах эрхтэй үүргийг заана: `[admin]`, `[admin, checker]`
-    гэх мэт жагсаалт, эсвэл нэвтрэлтгүй нийтийн үйлдэл бол `null`.
+    Үйлдэл бүрийн `x-permission` нь дуудах эрхтэй үүргийг заана: `[admin]`, `[admin, checker]`,
+    `[buyer]` гэх мэт жагсаалт, эсвэл нэвтрэлтгүй нийтийн үйлдэл бол `null`.
 
     ## Алдаа
 
@@ -28,6 +28,11 @@ info:
     cookie-д хадгална; хөтчийн JavaScript-д хүрэхгүй. Токенгүй эсвэл хугацаа нь дууссан хүсэлт
     `401 unauthenticated`, эрхгүй бол `403 forbidden`.
 
+    Худалдан авагч `POST /auth/buyer/google`-оор Google ID token солилцож тусдаа token авна.
+    Buyer session 30 хоногийн дараа дуусна; refresh хугацааг сунгахгүй. Buyer ба staff token солигдохгүй.
+    Онлайн борлуулалтыг түр зогсоосон орчинд buyer login/refresh, шинэ захиалга, төлбөр эхлүүлэх
+    хүсэлт `503 sales_paused` авна. Staff нэвтрэлт, нийтийн EVENT ба зочны тасалбар хэвээр ажиллана.
+
     ## Цаг
 
     Цаг бүр ISO 8601, офсеттэй. Хариу Улаанбаатарын цагаар (`+08:00`) буцна; хүсэлтэд ямар ч офсет
@@ -35,11 +40,13 @@ info:
 
     ## Захиалга
 
-    Худалдан авагч нэвтрэхгүй: `/public/*` route нээлттэй (`x-permission: null`). Захиалга үүсэхэд хувийн
+    EVENT болон зочны тасалбар нэвтрэлтгүй; захиалга үүсгэх, харах, төлбөр эхлүүлэх, нэр оноох нь
+    buyer token шаардана (`x-permission: [buyer]`). Захиалга үүсэхэд хувийн
     `token` нэг л удаа буцна; захиалгын холбоос `/public/orders/{token}`. Token-ийг алдвал сэргээхгүй, тиймээс
     frontend хэрэглэгчид шууд хадгалуулна. IP тус бүр 10 минутад 5 захиалга үүсгэнэ; нэг хаяг (IPv6 бол /64)-ийн
     EVENT дэх хүчинтэй нөөцийн нийлбэр тухайн EVENT-ийн худалдан авагчийн лимитээс хэтрэхгүй (D-42). Аль аль нь
-    `429 rate_limited` (Retry-After-тай).
+    `429 rate_limited` (Retry-After-тай). Нэвтрэлт нэвтрүүлэхээс өмнөх захиалгыг Google бүртгэлтэй автоматаар
+    холбохгүй; тэдгээрийн зочны тасалбарын холбоос хэвээр ажиллана.
 
     ## Төлбөр
 
@@ -57,8 +64,8 @@ info:
     Захиалга `paid` болмогц тасалбар бүр EVENT доторх дугаар (`0001`…) ба таах боломжгүй холбоостой үүснэ
     (D-33, D-34). Захиалгын хуудас `tickets`-д бүгдийг, QR-ийн текстийг (тасалбарын хуудасны URL) өгнө; QR зургийг
     frontend зурна. Тасалбарын холбоосыг зочинд дамжуулж болно: `GET /public/tickets/{token}` зөвхөн тэр нэг
-    тасалбарыг харуулна, захиалагчийн мэдээлэлгүй. Оролцогчийн нэрийг зөвхөн захиалгын холбоосоор оноож засна (D-31).
-    Захиалгын ба тасалбарын холбоос нь эзэмшигчийн эрх (QR); frontend эдгээр хуудсанд `Referrer-Policy: no-referrer`
+    тасалбарыг харуулна, захиалагчийн мэдээлэлгүй. Оролцогчийн нэрийг зөвхөн нэвтэрсэн захиалагч оноож засна.
+    Frontend захиалга ба тасалбарын хуудсанд `Referrer-Policy: no-referrer`
     тавьж, token-ийг гадны хүсэлт, аналитик руу дамжуулахгүй.
 
     ## Хүсэлтийн дугаар
@@ -76,7 +83,7 @@ tags:
     description: Үйлчилгээний төлөв, хувилбар.
   - name: Нэвтрэлт
     x-module: auth
-    description: Ажилтны нэвтрэлт, session, нууц үг.
+    description: Ажилтны нэвтрэлт, session, нууц үг болон худалдан авагчийн Google нэвтрэлт.
   - name: Ажилтан
     x-module: staff
     description: Админ ба шалгагчийн бүртгэл.
@@ -238,6 +245,79 @@ paths:
         '401': { $ref: '#/components/responses/Problem' }
         '422': { $ref: '#/components/responses/Problem' }
         '429': { $ref: '#/components/responses/RateLimited' }
+  /auth/buyer/google:
+    post:
+      tags: [Нэвтрэлт]
+      operationId: buyerGoogleLogin
+      summary: Google-ээр нэвтрэх (худалдан авагч)
+      description: >-
+        Frontend Google Sign-In-ээс авсан `id_token`-ийг баталгаажуулна (D-45). Google account бүр зөвшөөрөгдөнө.
+        Buyer session 30 хоног (D-46).
+      x-permission: null
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [idToken]
+              properties:
+                idToken: { type: string, maxLength: 4096, description: Google ID token. }
+      responses:
+        '200': { $ref: '#/components/responses/BuyerTokenPair' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
+  /auth/buyer/refresh:
+    post:
+      tags: [Нэвтрэлт]
+      operationId: buyerRefresh
+      summary: Buyer refresh token-оор шинэ хос авах
+      description: Refresh token нэг удаагийнх; давтаж ашиглавал session цуцлагдана.
+      x-permission: null
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [refreshToken]
+              properties:
+                refreshToken: { type: string, maxLength: 4096, description: Buyer refresh token. }
+      responses:
+        '200': { $ref: '#/components/responses/TokenPair' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
+  /auth/buyer/logout:
+    post:
+      tags: [Нэвтрэлт]
+      operationId: buyerLogout
+      summary: Buyer гарах
+      x-permission: [buyer]
+      responses:
+        '204': { description: Session хаагдсан. }
+        '401': { $ref: '#/components/responses/Problem' }
+  /auth/buyer/me:
+    get:
+      tags: [Нэвтрэлт]
+      operationId: getBuyerMe
+      summary: Нэвтэрсэн худалдан авагч
+      x-permission: [buyer]
+      responses:
+        '200':
+          description: Худалдан авагч.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/Buyer', description: Худалдан авагч. }
+        '401': { $ref: '#/components/responses/Problem' }
   /me:
     get:
       tags: [Нэвтрэлт]
@@ -707,6 +787,26 @@ paths:
                 properties:
                   data: { $ref: '#/components/schemas/PublicEvent', description: EVENT. }
         '404': { $ref: '#/components/responses/Problem' }
+  /public/orders:
+    get:
+      tags: [Захиалга]
+      operationId: listMyOrders
+      summary: Нэвтэрсэн худалдан авагчийн захиалгууд
+      x-permission: [buyer]
+      responses:
+        '200':
+          description: Захиалгууд.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    description: Худалдан авагчийн захиалгууд.
+                    type: array
+                    items: { $ref: '#/components/schemas/Order' }
+        '401': { $ref: '#/components/responses/Problem' }
   /public/events/{eventId}/orders:
     parameters:
       - $ref: '#/components/parameters/EventId'
@@ -715,13 +815,12 @@ paths:
       operationId: createOrder
       summary: Тасалбар захиалах (суудал 15 минут нөөцлөгдөнө)
       description: >-
-        Утсыг Монголын 8 оронтой дугаар болгон хэвшүүлнэ (зай, зураас, цэг, хаалт, `+976` хасна); нэг дугаар нэг худалдан
+        Buyer Google auth шаардлагатай (D-45). Утсыг Монголын 8 оронтой дугаар болгон хэвшүүлнэ (зай, зураас, цэг, хаалт, `+976` хасна); нэг дугаар нэг худалдан
         авагч (D-19). Хүссэн тоог бүхэлд нь нөөцөлнө, хэсэгчлэхгүй. Дүнг сервер тооцно: тоо × одоогийн үнэ.
         Нөөц 15 минутад дуусна (D-20). Төлөвийн зөрчил `409`: `sales_not_open`, `sales_closed`, `sold_out`,
         `buyer_limit_reached` (`errors[0].params.remaining` нь энэ дугаараар нэмж авч болох тоо).
         Хуучирсан нөөц суудал, лимитэд тоологдохгүй.
-      x-permission: null
-      security: []
+      x-permission: [buyer]
       requestBody:
         required: true
         content:
@@ -743,10 +842,12 @@ paths:
                     properties:
                       token: { type: string, description: 'Хувийн холбоосын token; зөвхөн энэ хариунд нэг удаа ирнэ.' }
                       order: { $ref: '#/components/schemas/Order', description: Захиалга. }
+        '401': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/Problem' }
         '409': { $ref: '#/components/responses/Problem' }
         '422': { $ref: '#/components/responses/Problem' }
         '429': { $ref: '#/components/responses/RateLimited' }
+        '503': { $ref: '#/components/responses/Problem' }
   /public/orders/{token}:
     parameters:
       - name: token
@@ -758,9 +859,8 @@ paths:
       tags: [Захиалга]
       operationId: getOrderByToken
       summary: Хувийн холбоосоор захиалгын төлөв
-      description: Утас, и-мэйлийг далдалж харуулна. Буруу token `404 not_found`.
-      x-permission: null
-      security: []
+      description: Buyer Google auth шаардлагатай; зөвхөн өөрийн захиалгаа харна. Утас, и-мэйлийг далдалж харуулна. Буруу token `404 not_found`.
+      x-permission: [buyer]
       responses:
         '200':
           description: Захиалга.
@@ -771,6 +871,7 @@ paths:
                 required: [data]
                 properties:
                   data: { $ref: '#/components/schemas/Order', description: Захиалга. }
+        '401': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/Problem' }
   /public/orders/{token}/tickets/{ticketId}/name:
     parameters:
@@ -789,11 +890,10 @@ paths:
       operationId: setAttendeeName
       summary: Оролцогчийн нэр оноох, засах
       description: >-
-        Зөвхөн захиалгын холбоосоор (D-31); нэрийг trim хийнэ, хоосон бол `422`; `null` бол нэрийг арилгана.
+        Buyer Google auth шаардлагатай; зөвхөн өөрийн захиалга (D-31, D-45). Нэрийг trim хийнэ, хоосон бол `422`; `null` бол нэрийг арилгана.
         Өөр захиалгын эсвэл байхгүй тасалбар, төлөгдөөгүй захиалга (тасалбаргүй) `404 not_found`. Нэвтэрсэн
         тасалбарын нэр `409 ticket_used`.
-      x-permission: null
-      security: []
+      x-permission: [buyer]
       requestBody:
         required: true
         content:
@@ -813,6 +913,7 @@ paths:
                 required: [data]
                 properties:
                   data: { $ref: '#/components/schemas/Ticket', description: Тасалбар. }
+        '401': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/Problem' }
         '409': { $ref: '#/components/responses/Problem' }
         '422': { $ref: '#/components/responses/Problem' }
@@ -855,12 +956,11 @@ paths:
       operationId: createPayment
       summary: Захиалгын QPay нэхэмжлэх авах
       description: >-
-        Нэхэмжлэх байхгүй бол Verify.MN-ээс захиалгын дүнгээр үүсгэнэ, байвал түүнийг буцаана (D-27). Зөвхөн
+        Buyer Google auth шаардлагатай; зөвхөн өөрийн захиалга (D-45). Нэхэмжлэх байхгүй бол Verify.MN-ээс захиалгын дүнгээр үүсгэнэ, байвал түүнийг буцаана (D-27). Зөвхөн
         хугацаа нь дуусаагүй `reserved` захиалгад; бусад нь `409 order_not_payable`. Verify.MN хариулахгүй бол
         `502 upstream_unavailable`, захиалга хэвээр тул дахин дуудаж болно. Нэхэмжлэх 24 цаг хүчинтэй ч суудал
         `Order.expiresAt` хүртэл л баталгаатай; хоцорч төлсөн бол суудал үлдсэн үед л `paid` болно (D-26).
-      x-permission: null
-      security: []
+      x-permission: [buyer]
       responses:
         '200':
           description: Нэхэмжлэх.
@@ -871,9 +971,11 @@ paths:
                 required: [data]
                 properties:
                   data: { $ref: '#/components/schemas/Payment', description: Нэхэмжлэх. }
+        '401': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/Problem' }
         '409': { $ref: '#/components/responses/Problem' }
         '502': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
   /payments/verify-mn/callback:
     get:
       tags: [Төлбөр]
@@ -882,7 +984,8 @@ paths:
       description: >-
         Verify.MN нэхэмжлэх төлөгдөхөд дууддаг. `x-verify-signature`-ийг `VERIFY_WEBHOOK_SECRET`-ээр шалгаж,
         дараа нь төлөвийг Verify.MN-ээс дахин асууж тулгана (D-28); query-ийн утгад дангаар нь итгэхгүй. Давтан
-        мэдэгдэл нэг л удаа бүртгэгдэнэ. Буруу гарын үсэг `401 invalid_signature`.
+        мэдэгдэл нэг л удаа бүртгэгдэнэ. Хадгалсан нэхэмжлэхтэй таарахгүй, Verify.MN-ээр батлагдсан төлбөрийг
+        `orphan` гэж тулгалтад бүртгэнэ; захиалга, тасалбар өөрчлөгдөхгүй. Буруу гарын үсэг `401 invalid_signature`.
       x-permission: null
       security: []
       parameters:
@@ -925,7 +1028,9 @@ paths:
       summary: Тулгалтын жагсаалт
       description: >-
         Мөнгө орсон ч автоматаар тооцогдоогүй төлбөрүүд (`mismatch`) ба шийдсэн нь (`issued_manually`,
-        `refund_marked`), шинэ нь эхэндээ. Захиалагчийн утас, и-мэйл бүтнээрээ (буцаалтад холбогдоно, D-30).
+        `refund_marked`), мөн бүртгэлгүй нэхэмжлэхийн батлагдсан төлбөр (`orphan`), шинэ нь эхэндээ.
+        `orphan` мөрийг зөвхөн харуулна; олголт, буцаалт тэмдэглэх endpoint-д ашиглахгүй.
+        Захиалагчийн утас, и-мэйл бүтнээрээ (буцаалтад холбогдоно, D-30).
       x-permission: [admin]
       responses:
         '200':
@@ -1064,6 +1169,26 @@ components:
                   accessTokenExpiresAt: { type: string, format: date-time, description: Access token дуусах цаг. }
                   refreshToken: { type: string, description: Нэг удаагийн refresh token. }
                   refreshTokenExpiresAt: { type: string, format: date-time, description: Refresh token дуусах цаг. }
+    BuyerTokenPair:
+      description: Худалдан авагчийн мэдээлэл ба шинэ токенууд.
+      headers:
+        Cache-Control: { schema: { type: string, enum: [no-store] }, description: Токенуудыг кэшлэхгүй. }
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [data]
+            properties:
+              data:
+                description: Худалдан авагч ба токенууд.
+                type: object
+                required: [accessToken, accessTokenExpiresAt, refreshToken, refreshTokenExpiresAt, buyer]
+                properties:
+                  accessToken: { type: string, description: Buyer Bearer token. }
+                  accessTokenExpiresAt: { type: string, format: date-time, description: Access token дуусах цаг. }
+                  refreshToken: { type: string, description: Нэг удаагийн refresh token. }
+                  refreshTokenExpiresAt: { type: string, format: date-time, description: Session дуусах цаг. }
+                  buyer: { $ref: '#/components/schemas/Buyer', description: Худалдан авагч. }
     StaffResponse:
       description: Ажилтан.
       content:
@@ -1092,6 +1217,14 @@ components:
             properties:
               data: { $ref: '#/components/schemas/Event', description: EVENT. }
   schemas:
+    Buyer:
+      type: object
+      required: [id, email, name, picture]
+      properties:
+        id: { type: string, format: uuid, description: Худалдан авагчийн дугаар. }
+        email: { type: string, format: email, description: Google бүртгэлийн и-мэйл. }
+        name: { type: [string, 'null'], description: Google бүртгэлийн нэр. }
+        picture: { type: [string, 'null'], format: uri, description: Google профайлын зургийн URL. }
     PublicEvent:
       type: object
       required: [id, name, startsAt, location, price, buyerLimit, availableSeats, salesOpenAt, salesCloseAt, salesOpen]
@@ -1105,7 +1238,7 @@ components:
         availableSeats: { type: integer, description: 'Сул суудал: багтаамж − төлсөн − хүчинтэй нөөц.' }
         salesOpenAt: { type: string, format: date-time, description: Захиалга нээгдэх цаг (багтана). }
         salesCloseAt: { type: string, format: date-time, description: Захиалга хаагдах цаг (багтахгүй). }
-        salesOpen: { type: boolean, description: Одоо захиалга авч байгаа эсэх. }
+        salesOpen: { type: boolean, description: Одоо захиалга авч байгаа эсэх. Онлайн борлуулалтыг түр зогсоосон бол false. }
     OrderInput:
       type: object
       required: [lastName, firstName, email, phone, quantity]
@@ -1256,7 +1389,7 @@ components:
                 paid: { $ref: '#/components/schemas/OrderCount', description: Төлөгдсөн. }
                 expired: { $ref: '#/components/schemas/OrderCount', description: Нөөцийн хугацаа дууссан. }
         quantities:
-          description: Зарагдсан захиалгыг тасалбарын тоогоор (1-ээс хүний дээд тоо хүртэл бүгд, хоосон нь 0).
+          description: Зарагдсан захиалгыг тасалбарын тоогоор. 1-ээс 200 хүртэлх шаардлагатай бүлгүүдэд хоосон нь 0, 200-аас дээш бол зөвхөн бодитоор зарагдсан бүлгүүд гарна.
           type: array
           items:
             type: object
@@ -1285,7 +1418,7 @@ components:
             rate: { type: [number, 'null'], description: 'Ирц, хувь (нэг орон); олголтгүй бол null («—»).' }
             entries: { type: integer, description: Шүүлтүүрийн хугацаанд нэвтэрсэн. }
         reconciliation:
-          description: Мөнгө орсон ч тасалбар олгоогүй, шийдээгүй төлбөр (`mismatch`), шүүлтүүрээс үл хамаарна.
+          description: Шийдээгүй төлбөр (`mismatch`, `orphan`), шүүлтүүрээс үл хамаарна; борлуулалтын орлогод орохгүй.
           type: object
           required: [payments, amount]
           properties:
@@ -1368,10 +1501,10 @@ components:
         id: { type: string, format: uuid, description: Төлбөрийн дугаар. }
         status:
           type: string
-          enum: [mismatch, issued_manually, refund_marked]
-          description: '`mismatch` шийдээгүй; бусад нь админы шийдвэр.'
+          enum: [mismatch, issued_manually, refund_marked, orphan]
+          description: '`mismatch` шийдээгүй, `orphan` бүртгэлгүй нэхэмжлэхийн батлагдсан төлбөр; бусад нь админы шийдвэр.'
         invoiceId: { type: string, description: Verify.MN-ийн нэхэмжлэхийн дугаар. }
-        amount: { type: integer, description: Нэхэмжилсэн дүн. }
+        amount: { type: integer, description: 'Нэхэмжилсэн дүн; `orphan` үед захиалгын хүлээгдэж байсан дүн.' }
         paidAmount: { type: integer, description: Verify.MN-ийн баталсан дүн. }
         paidAt: { type: string, format: date-time, description: Төлсөн цаг. }
         order:
@@ -1400,7 +1533,7 @@ components:
                 phone: { type: string, description: 8 оронтой утас. }
                 email: { type: string, description: И-мэйл. }
         resolution:
-          description: Админы шийдвэр; `mismatch` үед null.
+          description: Админы шийдвэр; `mismatch`, `orphan` үед null.
           oneOf:
             - type: 'null'
             - type: object
@@ -1507,7 +1640,7 @@ components:
         code:
           description: Тогтмол алдааны түлхүүр (`not_found`, `validation_failed` гэх мэт).
           type: string
-          enum: [bad_request, unauthenticated, forbidden, not_found, conflict, payload_too_large, unsupported_media_type, validation_failed, rate_limited, upstream_unavailable, internal_error, error, invalid_credentials, invalid_refresh_token, duplicate, own_account, last_admin, event_in_use, sales_not_open, sales_closed, sold_out, buyer_limit_reached, order_not_payable, invalid_signature, payment_resolved, ticket_used, busy]
+          enum: [bad_request, unauthenticated, forbidden, not_found, conflict, payload_too_large, unsupported_media_type, validation_failed, rate_limited, upstream_unavailable, internal_error, error, invalid_credentials, invalid_google_token, invalid_refresh_token, duplicate, own_account, last_admin, event_in_use, sales_not_open, sales_closed, sales_paused, sold_out, buyer_limit_reached, order_not_payable, invalid_signature, payment_resolved, ticket_used, busy]
         detail:
           description: Тухайн тохиолдлын Монгол тайлбар; байхгүй бол null.
           type: [string, 'null']

@@ -7,6 +7,7 @@ import {
   createTestApp,
   resetDatabase,
   signIn,
+  signInBuyer,
   type TestApp,
 } from './app.js';
 
@@ -14,13 +15,18 @@ let app: TestApp;
 let server: Server;
 let prisma: PrismaService;
 let ipCounter = 0;
+let buyerToken = '';
 
 beforeAll(async () => {
   app = await createTestApp();
   server = app.getHttpServer();
   prisma = app.get(PrismaService);
 });
-beforeEach(() => resetDatabase(prisma));
+beforeEach(async () => {
+  await resetDatabase(prisma);
+  buyerToken = '';
+  await buyerAuth();
+});
 afterAll(() => app.close());
 
 const HOUR = 60 * 60 * 1000;
@@ -52,19 +58,77 @@ interface Created {
   order: { id: string; amount: number; status: string; quantity: number };
 }
 
+async function buyerAuth(email = `buyer${String(++ipCounter)}@example.mn`) {
+  const session = await signInBuyer(server, {
+    sub: `sub-${email}`,
+    email,
+    name: 'Buyer',
+  });
+  buyerToken = session.accessToken;
+  return buyerToken;
+}
+
 /** Each call comes from a fresh IP unless one is given, so the IP limit stays out of the way. */
 function order(
   eventId: string,
   body: object,
   ip = `10.0.0.${String(++ipCounter % 250)}`,
+  accessToken = buyerToken,
 ) {
-  return request(server)
+  const req = request(server)
     .post(`/v1/public/events/${eventId}/orders`)
     .set('X-Forwarded-For', ip)
     .send(body);
+  return accessToken ? req.set('Authorization', `Bearer ${accessToken}`) : req;
 }
 
 describe('holding seats (§2, D-19, D-20)', () => {
+  it('requires buyer sign-in and only exposes an order to its owner', async () => {
+    const event = await openEvent();
+    const body = { ...buyer, quantity: 1 };
+    const anonymous = await order(event.id, body, undefined, '').expect(401);
+    expect(anonymous.body).toMatchObject({ code: 'unauthenticated' });
+    const staff = await createStaff(prisma, 'admin');
+    const staffToken = (await signIn(server, staff.email)).accessToken;
+    const staffOrder = await order(
+      event.id,
+      body,
+      undefined,
+      staffToken,
+    ).expect(401);
+    expect(staffOrder.body).toMatchObject({ code: 'unauthenticated' });
+    expect(await prisma.order.count()).toBe(0);
+
+    const { data: created } = bodyOf<{ data: Created }>(
+      await order(event.id, body).expect(201),
+    );
+    const other = await signInBuyer(server, {
+      sub: 'other-buyer',
+      email: buyer.email,
+    });
+    const path = `/v1/public/orders/${created.token}`;
+    const otherView = await request(server)
+      .get(path)
+      .auth(other.accessToken, { type: 'bearer' })
+      .expect(404);
+    expect(otherView.body).toMatchObject({ code: 'not_found' });
+    const otherPayment = await request(server)
+      .post(`${path}/payment`)
+      .auth(other.accessToken, { type: 'bearer' })
+      .expect(404);
+    expect(otherPayment.body).toMatchObject({ code: 'not_found' });
+    const list = () => request(server).get('/v1/public/orders');
+    expect(
+      (await list().auth(other.accessToken, { type: 'bearer' }).expect(200))
+        .body,
+    ).toEqual({ data: [] });
+    expect(
+      (await list().auth(buyerToken, { type: 'bearer' }).expect(200)).body,
+    ).toMatchObject({
+      data: [{ id: created.order.id }],
+    });
+  });
+
   it('holds seats for 15 minutes at the current price and returns a one-time private link', async () => {
     const event = await openEvent({ price: 50_000 });
     const before = Date.now();
@@ -92,7 +156,9 @@ describe('holding seats (§2, D-19, D-20)', () => {
       where: { id: event.id },
       data: { price: 90_000 },
     });
-    const link = await request(server).get(`/v1/public/orders/${data.token}`);
+    const link = await request(server)
+      .get(`/v1/public/orders/${data.token}`)
+      .set('Authorization', `Bearer ${buyerToken}`);
     expect(link.status).toBe(200);
     expect(link.body).toMatchObject({
       data: { amount: 150_000, unitPrice: 50_000 },
@@ -318,16 +384,22 @@ describe('public EVENTs and the private link (D-23)', () => {
         quantity: 2,
       }).expect(201),
     ).data;
-    const link = await request(server).get(`/v1/public/orders/${a.token}`);
+    const link = await request(server)
+      .get(`/v1/public/orders/${a.token}`)
+      .set('Authorization', `Bearer ${buyerToken}`);
     const shown = bodyOf<{ data: { id: string; quantity: number } }>(link).data;
     expect(shown).toMatchObject({ id: a.order.id, quantity: 1 });
     expect(shown.id).not.toBe(b.order.id);
   });
 
   it('answers 404 for an unknown or malformed token', async () => {
-    await request(server).get('/v1/public/orders/nope').expect(404);
+    await request(server)
+      .get('/v1/public/orders/nope')
+      .set('Authorization', `Bearer ${buyerToken}`)
+      .expect(404);
     await request(server)
       .get(`/v1/public/orders/${'x'.repeat(200)}`)
+      .set('Authorization', `Bearer ${buyerToken}`)
       .expect(404);
   });
 });

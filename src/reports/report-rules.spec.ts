@@ -66,6 +66,17 @@ describe('seriesFits', () => {
     );
     expect(seriesFits(periodOf('0001-01-01', '9999-12-31'), 'day')).toBe(false);
   });
+  it('checks new buckets added for sales outside the original window', () => {
+    const span = periodOf('2026-01-01', '2026-01-03');
+    const late = {
+      soldAt: new Date('2026-07-01T12:00:00Z'),
+      quantity: 1,
+      amount: 100,
+    };
+    expect(seriesFits(span, 'hour')).toBe(true);
+    expect(seriesFits(span, 'hour', [late])).toBe(false);
+    expect(seriesFits(span, 'day', [late])).toBe(true);
+  });
 });
 
 describe('quantityCounts', () => {
@@ -76,6 +87,14 @@ describe('quantityCounts', () => {
       orders: 1,
     });
     expect(quantityCounts([7], 5).at(-1)).toEqual({ quantity: 7, orders: 1 });
+  });
+  it('bounds zero buckets but keeps observed quantities above the bound', () => {
+    const counts = quantityCounts([500, 500, 201], 2_147_483_647);
+    expect(counts).toHaveLength(202);
+    expect(counts.slice(-2)).toEqual([
+      { quantity: 201, orders: 1 },
+      { quantity: 500, orders: 2 },
+    ]);
   });
 });
 
