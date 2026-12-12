@@ -9,7 +9,7 @@ const DAY_MS = 24 * HOUR_MS;
 export type Bucket = 'day' | 'hour';
 
 /** Ulaanbaatar days `from`..`to`, both included, as the half-open instants [start, end). */
-export interface Period {
+interface Period {
   start: Date;
   end: Date;
 }
@@ -37,7 +37,7 @@ export function seriesFits(span: Period, bucket: Bucket): boolean {
   );
 }
 
-export interface Sale {
+interface Sale {
   soldAt: Date;
   quantity: number;
   amount: number;

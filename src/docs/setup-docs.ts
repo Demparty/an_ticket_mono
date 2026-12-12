@@ -1,5 +1,4 @@
 import { INestApplication, Logger } from '@nestjs/common';
-import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import type { Request, Response } from 'express';
 import { type OpenAPIObject, SwaggerModule } from '@nestjs/swagger';
@@ -28,7 +27,7 @@ const HTTP_METHODS = [
  * Sections named "Group · Section" are nested under Group in the sidebar (and in Redoc and Scalar, which read
  * `x-tagGroups`); a route tagged on its own leaves its controller's section.
  */
-export function withTagGroups(document: OpenAPIObject): OpenAPIObject {
+function withTagGroups(document: OpenAPIObject): OpenAPIObject {
   for (const path of Object.values(document.paths))
     for (const method of HTTP_METHODS) {
       const operation = path[method];
@@ -131,9 +130,6 @@ const isObject = (value: unknown): value is object =>
 export function setupDocs(app: INestApplication, document: OpenAPIObject) {
   const base = `/${DOCS_PATH}`;
   serveModuleSpecs(app, `${base}-json`, document);
-  const mermaidUrl = serveMermaid(app, `${base}-assets`)
-    ? `${base}-assets/mermaid.min.js`
-    : null;
   serveGuides(
     app,
     `${base}-guides`,
@@ -148,7 +144,6 @@ export function setupDocs(app: INestApplication, document: OpenAPIObject) {
     createDocsUi({
       specUrl: `${base}-json`,
       guidesUrl: `${base}-guides`,
-      mermaidUrl,
       storageKey: 'api-docs',
     }),
   );
@@ -221,17 +216,4 @@ function serveGuides(
       response.json(guideDocument(guide));
     },
   );
-}
-
-/** The Mermaid bundle from the installed package, no CDN; false when the package is not installed. */
-function serveMermaid(app: INestApplication, route: string): boolean {
-  const dist = resolve('node_modules', 'mermaid', 'dist');
-  if (!existsSync(resolve(dist, 'mermaid.min.js'))) return false;
-  app
-    .getHttpAdapter()
-    .get(`${route}/mermaid.min.js`, (_request: Request, response: Response) => {
-      response.setHeader('Cache-Control', 'public, max-age=86400');
-      response.sendFile('mermaid.min.js', { root: dist });
-    });
-  return true;
 }

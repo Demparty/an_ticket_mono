@@ -8,7 +8,7 @@ import { ulaanbaatarIso } from '../../platform/time/ulaanbaatar.js';
 import { gateOpen } from '../check-in-rules.js';
 import type { Scan } from '../dto/check-in.dto.js';
 import { TicketLinks } from '../ticket-links.js';
-import { ticketNumber } from './tickets.service.js';
+import { ticketNumber } from '../ticket-number.js';
 
 const TITLES = {
   admitted: 'Нэвтрэхийг зөвшөөрөв',

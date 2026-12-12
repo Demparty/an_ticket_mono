@@ -10,7 +10,7 @@ import { fieldOf } from '../platform/input/body.js';
 export const ACCESS_TOKEN_TTL_SECONDS = 15 * 60;
 
 /** What the API trusts from a token: who and which session. The role is read fresh from the session (D-17). */
-export interface AccessClaims {
+interface AccessClaims {
   sub: string;
   sid: string;
   iat: number;

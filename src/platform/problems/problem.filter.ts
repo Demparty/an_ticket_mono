@@ -7,6 +7,7 @@ import {
   Logger,
 } from '@nestjs/common';
 import type { Response } from 'express';
+import { Prisma } from '../../generated/prisma/client.js';
 import { fieldMessage, problemTitle, type ProblemCode } from './messages.js';
 import { Problem, type FieldError, type ProblemDetails } from './problem.js';
 import { requestIdOf } from '../http/request-id.js';
@@ -30,7 +31,10 @@ const CODE_BY_STATUS: Record<number, ProblemCode> = {
 export class ProblemFilter implements ExceptionFilter {
   private readonly logger = new Logger(ProblemFilter.name);
 
-  catch(exception: unknown, host: ArgumentsHost) {
+  catch(thrown: unknown, host: ArgumentsHost) {
+    const exception = busyIfTimedOut(thrown);
+    if (exception !== thrown)
+      this.logger.warn('busy: a transaction timed out waiting under load');
     const response = host.switchToHttp().getResponse<Response>();
     const requestId = requestIdOf(response);
     const body = toProblem(exception, requestId);
@@ -50,6 +54,14 @@ export class ProblemFilter implements ExceptionFilter {
       .setHeader('Cache-Control', 'no-store')
       .send(JSON.stringify(body));
   }
+}
+
+/** P2028 (a transaction could not start within maxWait, or outlived its timeout) becomes 503 busy. */
+export function busyIfTimedOut(error: unknown): unknown {
+  return error instanceof Prisma.PrismaClientKnownRequestError &&
+    error.code === 'P2028'
+    ? Problem.busy()
+    : error;
 }
 
 export function toProblem(

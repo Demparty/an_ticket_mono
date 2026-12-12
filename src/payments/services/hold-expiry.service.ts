@@ -19,6 +19,7 @@ export class HoldExpiry implements OnModuleDestroy {
 
   /** Called by main.ts only, so tests run settleLapsedHolds themselves. */
   start() {
+    clearInterval(this.timer);
     this.timer = setInterval(() => void this.tick(), INTERVAL_MS);
   }
 

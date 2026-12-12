@@ -12,7 +12,7 @@ const RECONCILIATION = [
 ] as const;
 
 /** Who decides a mismatch and why (D-24). */
-export interface Decision {
+interface Decision {
   staffId: string;
   reason: string;
 }

@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 
 /** One Markdown document of the docs folder as the API reference lists it. */
-export interface Guide {
+interface Guide {
   slug: string;
   title: string;
   group: string;
@@ -20,7 +20,7 @@ const slugOf = (file: string) => basename(file, '.md').toLowerCase();
  * Reads the guide list from the docs index: each `## Group` heading under a `<!-- guides: public -->` or
  * `<!-- guides: internal -->` marker, and each `| [Title](file.md) | ... |` row below it.
  */
-export function parseGuideIndex(index: string): Guide[] {
+function parseGuideIndex(index: string): Guide[] {
   const guides: Guide[] = [];
   let group: string | undefined;
   let visibility: string | undefined;
@@ -45,7 +45,7 @@ export function parseGuideIndex(index: string): Guide[] {
  * Points links between and within documents at the page that shows them (`#guide/<slug>[/<heading>]`).
  * A link to a document not shown here keeps only its text; the OpenAPI file links to the live spec.
  */
-export function linkGuides(
+function linkGuides(
   markdown: string,
   self: string,
   shown: ReadonlySet<string>,

@@ -4,6 +4,7 @@ import type { Event, Order, Prisma } from '../../generated/prisma/client.js';
 import { sha256 } from '../../platform/crypto/sha256.js';
 import { IpKeys } from '../../platform/http/client-ip.js';
 import { PrismaService } from '../../platform/database/prisma.service.js';
+import { MAX_INTEGER } from '../../platform/input/body.js';
 import { Problem } from '../../platform/problems/problem.js';
 import { ulaanbaatarIso } from '../../platform/time/ulaanbaatar.js';
 import type { OrderInput } from '../dto/order.dto.js';
@@ -23,8 +24,6 @@ import {
 const MAX_TOKEN_LENGTH = 128;
 const IP_WINDOW_MS = 10 * 60 * 1000;
 const IP_MAX_ORDERS = 5;
-// Columns are PostgreSQL integer.
-const MAX_AMOUNT = 2_147_483_647;
 
 type TicketView = Awaited<ReturnType<TicketsService['forOrder']>>[number];
 
@@ -90,10 +89,10 @@ export class OrdersService {
         event.buyerLimit,
       );
       const amount = input.quantity * event.price;
-      if (amount > MAX_AMOUNT)
+      if (amount > MAX_INTEGER)
         throw Problem.field('quantity', 'out_of_range', {
           min: 1,
-          max: Math.floor(MAX_AMOUNT / event.price),
+          max: Math.floor(MAX_INTEGER / event.price),
         });
       return tx.order.create({
         data: {
@@ -236,12 +235,7 @@ async function checkIpHolds(
   });
   if ((_sum.quantity ?? 0) + hold.quantity <= buyerLimit || !_min.expiresAt)
     return;
-  throw Problem.rateLimited(
-    Math.max(
-      1,
-      Math.ceil((_min.expiresAt.getTime() - hold.now.getTime()) / 1000),
-    ),
-  );
+  throw Problem.rateLimited(_min.expiresAt.getTime(), hold.now.getTime());
 }
 
 /**
@@ -258,7 +252,5 @@ async function checkIpLimit(tx: Prisma.TransactionClient, ipKey: string) {
   });
   if (recent.length < IP_MAX_ORDERS) return;
   const oldest = recent[recent.length - IP_MAX_ORDERS].createdAt.getTime();
-  throw Problem.rateLimited(
-    Math.max(1, Math.ceil((oldest + IP_WINDOW_MS - now) / 1000)),
-  );
+  throw Problem.rateLimited(oldest + IP_WINDOW_MS, now);
 }

@@ -1,4 +1,5 @@
 import ExcelJS from 'exceljs';
+import { OrderStatus } from '../generated/prisma/enums.js';
 import type { ReportsService } from './services/reports.service.js';
 
 /** What ReportsService.workbook reads in one snapshot. */
@@ -65,7 +66,7 @@ export async function reportWorkbook({
       ['Борлуулалтын орлого, ₮', sales.revenue],
       ['Үүссэн захиалга', report.orders.orders],
       ['Захиалсан тасалбар', report.orders.tickets],
-      ...(['reserved', 'paid', 'expired'] as const).map((s) => [
+      ...Object.values(OrderStatus).map((s) => [
         `  ${STATUS[s]}: захиалга / тасалбар`,
         `${String(report.orders.byStatus[s].orders)} / ${String(report.orders.byStatus[s].tickets)}`,
       ]),

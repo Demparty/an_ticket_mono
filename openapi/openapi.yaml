@@ -15,6 +15,10 @@ info:
 
     Алдаа бүр RFC 9457 `application/problem+json`: `code` тогтмол түлхүүр, `title` Монгол
     гарчиг, `errors[]` талбар бүрийн `code` болон Монгол `message`. Frontend `code`-оор салбарлана.
+    Route бүрт бичээгүй ч аль ч route буцааж болох нийтлэг алдаа: эвдэрсэн JSON `400 bad_request`, хэт том
+    body `413 payload_too_large`, JSON биш body `415 unsupported_media_type`, ачааллын үед transaction
+    хугацаандаа багтаагүй `503 busy` (`Retry-After`-тай; захиалгыг ижил body-оор дахин илгээнэ),
+    гэнэтийн алдаа `500 internal_error` (зөвхөн `requestId`).
 
     ## Нэвтрэлт
 
@@ -217,7 +221,7 @@ paths:
       summary: Өөрийн нууц үгийг солих
       description: >-
         Одоогийн нууц үг буруу бол `422` (`currentPassword` `incorrect`); энэ нь нэвтрэлтийн алдаанд
-        тоологдоно. Шинэ нууц үг 10-1024 тэмдэгт, хуучнаас өөр. Энэ session нээлттэй үлдэж, бусад нь хаагдана.
+        тоологдоно. Шинэ нууц үг 10-1024 тэмдэгт, хуучнаас өөр (`newPassword` `unchanged`). Энэ session нээлттэй үлдэж, бусад нь хаагдана.
       x-permission: [admin, checker]
       requestBody:
         required: true
@@ -711,7 +715,7 @@ paths:
       operationId: createOrder
       summary: Тасалбар захиалах (суудал 15 минут нөөцлөгдөнө)
       description: >-
-        Утсыг Монголын 8 оронтой дугаар болгон хэвшүүлнэ (зай, зураас, `+976` хасна); нэг дугаар нэг худалдан
+        Утсыг Монголын 8 оронтой дугаар болгон хэвшүүлнэ (зай, зураас, цэг, хаалт, `+976` хасна); нэг дугаар нэг худалдан
         авагч (D-19). Хүссэн тоог бүхэлд нь нөөцөлнө, хэсэгчлэхгүй. Дүнг сервер тооцно: тоо × одоогийн үнэ.
         Нөөц 15 минутад дуусна (D-20). Төлөвийн зөрчил `409`: `sales_not_open`, `sales_closed`, `sold_out`,
         `buyer_limit_reached` (`errors[0].params.remaining` нь энэ дугаараар нэмж авч болох тоо).
@@ -1109,7 +1113,7 @@ components:
         lastName: { type: string, minLength: 1, maxLength: 100, description: Овог. }
         firstName: { type: string, minLength: 1, maxLength: 100, description: Нэр. }
         email: { type: string, format: email, maxLength: 254, description: И-мэйл; жижиг үсгээр хадгална. }
-        phone: { type: string, maxLength: 32, description: 'Монголын 8 оронтой дугаар; зай, зураас, +976 зөвшөөрнө.' }
+        phone: { type: string, maxLength: 32, description: 'Монголын 8 оронтой дугаар; зай, зураас, цэг, хаалт, +976 зөвшөөрнө.' }
         quantity: { type: integer, minimum: 1, description: Тасалбарын тоо, EVENT-ийн хүний дээд тооноос ихгүй. }
     OrderStatus:
       description: >-
@@ -1503,6 +1507,7 @@ components:
         code:
           description: Тогтмол алдааны түлхүүр (`not_found`, `validation_failed` гэх мэт).
           type: string
+          enum: [bad_request, unauthenticated, forbidden, not_found, conflict, payload_too_large, unsupported_media_type, validation_failed, rate_limited, upstream_unavailable, internal_error, error, invalid_credentials, invalid_refresh_token, duplicate, own_account, last_admin, event_in_use, sales_not_open, sales_closed, sold_out, buyer_limit_reached, order_not_payable, invalid_signature, payment_resolved, ticket_used, busy]
         detail:
           description: Тухайн тохиолдлын Монгол тайлбар; байхгүй бол null.
           type: [string, 'null']
@@ -1522,6 +1527,7 @@ components:
               code:
                 description: Талбарын алдааны тогтмол түлхүүр.
                 type: string
+                enum: [required, too_long, too_short, invalid_format, unknown_value, boolean_expected, incorrect, unchanged, duplicate, integer_expected, out_of_range, date_expected, must_be_after, must_not_be_after, not_checker, buyer_limit_reached]
               params:
                 description: Мессежид орсон утгууд (жишээ нь `max`).
                 type: object

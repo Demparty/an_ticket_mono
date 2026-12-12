@@ -72,7 +72,7 @@ export function requireEnum<T extends string>(
 }
 
 // Columns are PostgreSQL integer; a larger value would fail in the database instead of here.
-const MAX_INTEGER = 2_147_483_647;
+export const MAX_INTEGER = 2_147_483_647;
 
 function integer(field: string, value: unknown, min: number) {
   if (typeof value !== 'number' || !Number.isSafeInteger(value))

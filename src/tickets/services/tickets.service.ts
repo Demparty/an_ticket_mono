@@ -4,18 +4,16 @@ import { PrismaService } from '../../platform/database/prisma.service.js';
 import { Problem } from '../../platform/problems/problem.js';
 import { ulaanbaatarIso } from '../../platform/time/ulaanbaatar.js';
 import { TicketLinks } from '../ticket-links.js';
+import { ticketNumber } from '../ticket-number.js';
 
 /** Tokens are 44 characters; anything far longer names no ticket. */
 const MAX_TOKEN_LENGTH = 128;
 
-export interface SoldOrder {
+interface SoldOrder {
   id: string;
   eventId: string;
   quantity: number;
 }
-
-/** 7 → 0007 (D-34); past 9999 the number simply grows. */
-export const ticketNumber = (n: number) => String(n).padStart(4, '0');
 
 /** Tickets of paid orders (§4, D-33…D-35). */
 @Injectable()
