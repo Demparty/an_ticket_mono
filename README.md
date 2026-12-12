@@ -1,10 +1,10 @@
 # an_ticket_mono — EVENT ticket backend
 
-Шинэ жилийн EVENT-ийн тасалбарын системийн backend. Бүртгэлгүй захиалагч EVENT-ийн тохируулсан дээд тоо хүртэл тасалбар авч QPay-ээр төлнө,
+Шинэ жилийн EVENT-ийн тасалбарын системийн backend. Худалдан авагч Google-ээр нэвтэрч EVENT-ийн тохируулсан дээд тоо хүртэл тасалбар авч QPay-ээр төлнө,
 QR тасалбараа и-мэйлээр авна; үүдэнд QR-ийг нэг удаа нэвтрүүлнэ; админ борлуулалт, үлдэгдэл, ирцийн тайлан ба Excel авна.
 Frontend тусдаа repo-д байх ба зөвхөн `openapi/openapi.yaml` гэрээгээр холбогдоно.
 
-**Төлөв:** 1-р үе. Суурь бүтэц бэлэн (`GET /v1/health`, `/v1/version`); бизнесийн модуль хараахан байхгүй.
+**Төлөв:** [Roadmap](docs/roadmap.md).
 
 ## Локал ажиллуулах
 
@@ -21,10 +21,17 @@ pnpm start:dev                                  # http://localhost:4000/v1/healt
 API баримт: http://localhost:4000/api/docs (гэрээ JSON-оор `/api/docs-json`). Production-д `API_DOCS=on`-гүй бол
 унтраастай; сайт `openapi/` ба `docs/`-ийг уншдаг тул процессыг repo-ийн root-оос ажиллуулна.
 
+Google Sign-In ашиглахдаа Google Cloud-д **Web application** OAuth client үүсгэж, frontend-ийн origin-ийг
+зөвшөөрнө. Backend-д `GOOGLE_CLIENT_IDS` (таслалаар тусгаарласан Web client ID) тохируулна; production-д
+заавал. Frontend ижил client ID-аар авсан Google ID token-ийг `POST /v1/auth/buyer/google`-д `{ "idToken": "…" }`
+хэлбэрээр илгээнэ. Backend Google-ийн нийтийн түлхүүрийг `www.googleapis.com`-оос татна; client secret шаардахгүй.
+Захиалгын хүсэлтэд backend-ээс буцсан buyer access token-ийг Bearer-аар явуулна, Google ID token-ийг биш.
+
 ## Production-ийн reverse proxy
 
-App нь IP-ээр захиалга ба нэвтрэлтийг л хязгаарлана (D-22, D-42). `GET /v1/public/*` ба төлбөрийн route-ийн ачааллыг
-proxy барина. `TRUST_PROXY`-г proxy-ийн тоогоор тохируулна. nginx-ийн жишээ:
+App нь IP-ээр захиалга ба staff нэвтрэлтийг хязгаарлана (D-22, D-42). Нийтийн route, buyer нэвтрэлт
+(`/v1/auth/buyer/*`), төлбөрийн route-ийн ачааллыг proxy барина. `TRUST_PROXY`-г proxy-ийн тоогоор
+тохируулна. nginx-ийн жишээ:
 
 ```nginx
 limit_req_zone $binary_remote_addr zone=public:10m rate=10r/s;
@@ -37,6 +44,12 @@ location /v1/public/ {
 ```
 
 Callback-ийн гарын үсэг хүлээн авсан замаар шалгагдана: proxy замын угтвар хасах, query дахин encode хийхгүй.
+
+## Борлуулалтгүй production горим
+
+Эхний deploy-д `NODE_ENV=production`, `SALES_ENABLED=false` тохируулна.
+[Deploy заавар](docs/DEPLOY-STAFF-OPERATIONS.md)-ын дагуу staff, EVENT, QR, тайлан ажиллана.
+Шинэ захиалга, Google buyer нэвтрэлт, төлбөрийн боловсруулалт, тасалбарын и-мэйл ажиллахгүй.
 
 ## Шалгалт
 
@@ -52,4 +65,4 @@ CI мөн ижил командыг PostgreSQL 17 дээр ажиллуулж, �
 | [.clean/](.clean/README.md) | Эцэслэсэн шийдвэр, модулийн хил |
 | [CLAUDE.md](CLAUDE.md) | AI агентын газрын зураг (`AGENTS.md` нь symlink) |
 
-Төлөвлөсөн stack: NestJS, Prisma, PostgreSQL, OpenAPI 3.1, Vitest, Verify.MN QPay ба Email. Зохион байгуулалт `../an_erp_backend`-ийг дагана.
+Stack: NestJS, Prisma, PostgreSQL, OpenAPI 3.1, Vitest, Verify.MN QPay ба SMTP2GO. Зохион байгуулалт `../an_erp_backend`-ийг дагана.

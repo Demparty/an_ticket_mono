@@ -1,4 +1,5 @@
 import type { Server } from 'node:http';
+import { randomBytes } from 'node:crypto';
 import request from 'supertest';
 import { PrismaService } from '../src/platform/database/prisma.service.js';
 import {
@@ -163,6 +164,44 @@ describe('EVENT settings', () => {
         },
       }),
     ).rejects.toThrow(/event_sales_before_start/);
+  });
+
+  it('preserves paid and held seats when updating capacity with a valid UUID spelling', async () => {
+    const event = await createEvent({ ...newYear, buyerLimit: 5 });
+    const now = Date.now();
+    for (const status of ['paid', 'reserved'] as const) {
+      await prisma.order.create({
+        data: {
+          eventId: event.id,
+          status,
+          soldAt: status === 'paid' ? new Date(now - 1000) : null,
+          expiresAt: new Date(now + 60_000),
+          firstName: 'Демо',
+          lastName: 'Нөөц',
+          email: 'seats@example.test',
+          phone: '99112233',
+          quantity: 5,
+          unitPrice: 100_000,
+          amount: 500_000,
+          tokenHash: randomBytes(32).toString('hex'),
+          ipKey: randomBytes(32).toString('hex'),
+        },
+      });
+    }
+    const path = `/v1/events/${event.id.toUpperCase()}`;
+    const res = await as(admin.token)
+      .patch(path)
+      .send({ capacity: 9 })
+      .expect(422);
+    expect(res.body).toMatchObject({
+      errors: [
+        { field: 'capacity', code: 'out_of_range', params: { min: 10 } },
+      ],
+    });
+    expect(
+      await prisma.event.findUnique({ where: { id: event.id } }),
+    ).toMatchObject({ capacity: 100 });
+    await as(admin.token).patch(path).send({ capacity: 10 }).expect(200);
   });
 });
 

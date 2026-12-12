@@ -94,7 +94,7 @@ export class EventsService {
       );
       if (patch.capacity !== undefined) {
         const taken =
-          (await seatsTaken(tx, [eventId], new Date())).get(eventId) ?? 0;
+          (await seatsTaken(tx, [current.id], new Date())).get(current.id) ?? 0;
         // §2.1: seats already sold or held stay theirs.
         if (patch.capacity < taken)
           throw Problem.field('capacity', 'out_of_range', { min: taken });

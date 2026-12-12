@@ -1,5 +1,6 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import type { Prisma } from '../../generated/prisma/client.js';
+import { TicketEmailService } from '../../email/ticket-email.service.js';
 import { OrdersService } from '../../orders/services/orders.service.js';
 import { PrismaService } from '../../platform/database/prisma.service.js';
 import { Problem } from '../../platform/problems/problem.js';
@@ -17,6 +18,18 @@ interface Decision {
   reason: string;
 }
 
+const orderSelect = {
+  id: true,
+  status: true,
+  quantity: true,
+  amount: true,
+  lastName: true,
+  firstName: true,
+  phone: true,
+  email: true,
+  event: { select: { id: true, name: true } },
+} satisfies Prisma.OrderSelect;
+
 const caseSelect = {
   id: true,
   status: true,
@@ -27,26 +40,29 @@ const caseSelect = {
   resolvedAt: true,
   resolutionReason: true,
   resolvedBy: { select: { id: true, name: true } },
-  order: {
-    select: {
-      id: true,
-      status: true,
-      quantity: true,
-      amount: true,
-      lastName: true,
-      firstName: true,
-      phone: true,
-      email: true,
-      event: { select: { id: true, name: true } },
-    },
-  },
+  order: { select: orderSelect },
 } satisfies Prisma.PaymentSelect;
 
 type CaseRow = Prisma.PaymentGetPayload<{ select: typeof caseSelect }>;
 
+function orderView(order: CaseRow['order']) {
+  return {
+    id: order.id,
+    status: order.status,
+    quantity: order.quantity,
+    amount: order.amount,
+    event: order.event,
+    buyer: {
+      lastName: order.lastName,
+      firstName: order.firstName,
+      phone: order.phone,
+      email: order.email,
+    },
+  };
+}
+
 /** A reconciliation case as the admin sees it: contacts unmasked, for the refund call (D-30). */
 function caseView(row: CaseRow) {
-  const { order } = row;
   return {
     id: row.id,
     status: row.status,
@@ -54,19 +70,7 @@ function caseView(row: CaseRow) {
     amount: row.amount,
     paidAmount: row.paidAmount,
     paidAt: row.paidAt && ulaanbaatarIso(row.paidAt),
-    order: {
-      id: order.id,
-      status: order.status,
-      quantity: order.quantity,
-      amount: order.amount,
-      event: order.event,
-      buyer: {
-        lastName: order.lastName,
-        firstName: order.firstName,
-        phone: order.phone,
-        email: order.email,
-      },
-    },
+    order: orderView(row.order),
     // The database keeps the three together (payment_resolution_fields).
     resolution:
       row.resolvedBy && row.resolvedAt && row.resolutionReason !== null
@@ -82,24 +86,47 @@ function caseView(row: CaseRow) {
 /** The admin's side of payments that were not counted automatically (D-24, D-30). */
 @Injectable()
 export class ReconciliationService {
+  private readonly logger = new Logger(ReconciliationService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly orders: OrdersService,
+    private readonly ticketEmail: TicketEmailService,
   ) {}
 
   /** ponytail: unpaged; mismatches are rare, add paging if the list grows past a few hundred. */
   async list() {
-    const rows = await this.prisma.payment.findMany({
-      where: { status: { in: [...RECONCILIATION] } },
-      orderBy: { paidAt: 'desc' },
-      select: caseSelect,
-    });
-    return rows.map(caseView);
+    const [payments, orphans] = await Promise.all([
+      this.prisma.payment.findMany({
+        where: { status: { in: [...RECONCILIATION] } },
+        select: caseSelect,
+      }),
+      this.prisma.orphanPayment.findMany({
+        include: { order: { select: orderSelect } },
+      }),
+    ]);
+    return [
+      ...payments.map(caseView),
+      ...orphans.map((row) => ({
+        id: row.id,
+        status: 'orphan' as const,
+        invoiceId: row.invoiceId,
+        amount: row.order.amount,
+        paidAmount: row.paidAmount,
+        paidAt: ulaanbaatarIso(row.paidAt),
+        order: orderView(row.order),
+        resolution: null,
+      })),
+    ].sort(
+      (a, b) =>
+        (b.paidAt ?? '').localeCompare(a.paidAt ?? '') ||
+        a.id.localeCompare(b.id),
+    );
   }
 
   /** Sells the order by hand if its seats still fit (the buyer's limit aside, D-30); else 409 sold_out. */
   async issue(paymentId: string, decision: Decision) {
-    await this.prisma.$transaction(async (tx) => {
+    const orderId = await this.prisma.$transaction(async (tx) => {
       const orderId = await this.claimMismatch(
         tx,
         paymentId,
@@ -111,7 +138,13 @@ export class ReconciliationService {
         !(await this.orders.markPaid(tx, orderId, { checkBuyerLimit: false }))
       )
         throw new Problem(409, 'sold_out');
+      return orderId;
     });
+    try {
+      await this.ticketEmail.sendOrderTickets(orderId);
+    } catch (error) {
+      this.logger.warn(`Ticket email failed for order ${orderId}`, error);
+    }
     return this.get(paymentId);
   }
 

@@ -9,10 +9,13 @@ import { fieldOf } from '../platform/input/body.js';
 
 export const ACCESS_TOKEN_TTL_SECONDS = 15 * 60;
 
+export type AccessKind = 'staff' | 'buyer';
+
 /** What the API trusts from a token: who and which session. The role is read fresh from the session (D-17). */
-interface AccessClaims {
+export interface AccessClaims {
   sub: string;
   sid: string;
+  kind: AccessKind;
   iat: number;
   exp: number;
 }
@@ -53,12 +56,13 @@ export class AccessTokens {
   }
 
   issue(
-    claims: Pick<AccessClaims, 'sub' | 'sid'>,
+    claims: Pick<AccessClaims, 'sub' | 'sid'> & { kind?: AccessKind },
     now = Date.now(),
   ): { token: string; expiresAt: Date } {
     const iat = Math.floor(now / 1000);
     const exp = iat + ACCESS_TOKEN_TTL_SECONDS;
-    const signingInput = `${HEADER}.${b64url(JSON.stringify({ ...claims, iat, exp }))}`;
+    const kind = claims.kind ?? 'staff';
+    const signingInput = `${HEADER}.${b64url(JSON.stringify({ ...claims, kind, iat, exp }))}`;
     const signature = sign(null, Buffer.from(signingInput), this.privateKey);
     return {
       token: `${signingInput}.${b64url(signature)}`,
@@ -84,14 +88,18 @@ export class AccessTokens {
       return null;
     }
     if (!isAccessClaims(claims) || claims.exp * 1000 <= now) return null;
-    return claims;
+    return { ...claims, kind: claims.kind === 'buyer' ? 'buyer' : 'staff' };
   }
 }
 
-function isAccessClaims(claims: unknown): claims is AccessClaims {
+function isAccessClaims(
+  claims: unknown,
+): claims is Omit<AccessClaims, 'kind'> & { kind?: AccessKind } {
+  const kind = fieldOf(claims, 'kind');
   return (
     typeof fieldOf(claims, 'sub') === 'string' &&
     typeof fieldOf(claims, 'sid') === 'string' &&
+    (kind === undefined || kind === 'staff' || kind === 'buyer') &&
     typeof fieldOf(claims, 'iat') === 'number' &&
     typeof fieldOf(claims, 'exp') === 'number'
   );

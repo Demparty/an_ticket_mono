@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { seatCounts } from '../../events/services/seats.js';
 import {
   Prisma,
   type Event,
@@ -157,38 +158,53 @@ export class ReportsService {
     );
     if (!seriesFits(span, bucket)) throw Problem.field('to', 'out_of_range');
     const range = within(dates);
-    const [sales, created, current, issued, attended, entries, mismatch] =
-      await Promise.all([
-        db.order.findMany({
-          where: { eventId, status: 'paid', ...(range && { soldAt: range }) },
-          select: {
-            soldAt: true,
-            quantity: true,
-            payment: { select: { paidAmount: true } },
-          },
-        }),
-        db.order.groupBy({
-          by: ['status'],
-          where: { eventId, ...(range && { createdAt: range }) },
-          _count: { _all: true },
-          _sum: { quantity: true },
-        }),
-        readCurrent(db, event, now),
-        db.ticket.count({ where: { eventId } }),
-        db.ticket.count({ where: { eventId, usedAt: { not: null } } }),
-        db.ticket.count({ where: { eventId, usedAt: range ?? { not: null } } }),
-        db.payment.aggregate({
-          where: { status: 'mismatch', order: { eventId } },
-          _count: { _all: true },
-          _sum: { paidAmount: true },
-        }),
-      ]);
+    const [
+      sales,
+      created,
+      current,
+      issued,
+      attended,
+      entries,
+      mismatch,
+      orphan,
+    ] = await Promise.all([
+      db.order.findMany({
+        where: { eventId, status: 'paid', ...(range && { soldAt: range }) },
+        select: {
+          soldAt: true,
+          quantity: true,
+          payment: { select: { paidAmount: true } },
+        },
+      }),
+      db.order.groupBy({
+        by: ['status'],
+        where: { eventId, ...(range && { createdAt: range }) },
+        _count: { _all: true },
+        _sum: { quantity: true },
+      }),
+      readCurrent(db, event, now),
+      db.ticket.count({ where: { eventId } }),
+      db.ticket.count({ where: { eventId, usedAt: { not: null } } }),
+      db.ticket.count({ where: { eventId, usedAt: range ?? { not: null } } }),
+      db.payment.aggregate({
+        where: { status: 'mismatch', order: { eventId } },
+        _count: { _all: true },
+        _sum: { paidAmount: true },
+      }),
+      db.orphanPayment.aggregate({
+        where: { order: { eventId } },
+        _count: { _all: true },
+        _sum: { paidAmount: true },
+      }),
+    ]);
     // A paid order always has soldAt (CHECK order_sold_at_when_paid); the type cannot say so.
     // Revenue is the money that came in (D-41): a manual issue may hold another amount than invoiced. Every paid
     // path sells through a confirmed payment, so paidAmount is there.
     const sold = sales.flatMap(({ soldAt, quantity, payment }) =>
       soldAt ? [{ soldAt, quantity, amount: payment?.paidAmount ?? 0 }] : [],
     );
+    if (!seriesFits(span, bucket, sold))
+      throw Problem.field('to', 'out_of_range');
     const count = (status: OrderStatus) => {
       const row = created.find((r) => r.status === status);
       return {
@@ -233,8 +249,8 @@ export class ReportsService {
         entries,
       },
       reconciliation: {
-        payments: mismatch._count._all,
-        amount: mismatch._sum.paidAmount ?? 0,
+        payments: mismatch._count._all + orphan._count._all,
+        amount: (mismatch._sum.paidAmount ?? 0) + (orphan._sum.paidAmount ?? 0),
       },
     };
   }
@@ -246,31 +262,19 @@ async function loadEvent(db: Db, eventId: string): Promise<Event> {
   return event;
 }
 
-/**
- * Seats now, whatever the filter (§6 «Одоогийн үлдэгдэл»). The same rule as `events/seats.ts` (paid, or a
- * running hold), split here into sold and held, which seats.ts does not tell apart.
- */
+/** Seats now, whatever the filter (§6 «Одоогийн үлдэгдэл»). */
 async function readCurrent(db: Db, event: Event, now: Date) {
-  const [sold, held] = await Promise.all([
-    db.order.aggregate({
-      where: { eventId: event.id, status: 'paid' },
-      _sum: { quantity: true },
-    }),
-    db.order.aggregate({
-      where: { eventId: event.id, status: 'reserved', expiresAt: { gt: now } },
-      _count: { _all: true },
-      _sum: { quantity: true },
-    }),
-  ]);
-  const soldSeats = sold._sum.quantity ?? 0;
-  const heldSeats = held._sum.quantity ?? 0;
+  const counts = await seatCounts(db, { eventId: event.id }, now);
+  const soldSeats = counts.find((row) => row.status === 'paid')?.seats ?? 0;
+  const held = counts.find((row) => row.status === 'reserved');
+  const heldSeats = held?.seats ?? 0;
   return {
     capacity: event.capacity,
     sold: soldSeats,
     held: heldSeats,
     // A capacity lowered below the seats taken shows 0, not a negative number.
     available: Math.max(event.capacity - soldSeats - heldSeats, 0),
-    pendingOrders: held._count._all,
+    pendingOrders: held?.orders ?? 0,
   };
 }
 
@@ -347,21 +351,37 @@ async function readTickets(
 
 /** Money in without tickets, still to resolve (§6: apart from revenue), with the buyer to call. */
 async function readUnresolvedPayments(db: Db, eventId: string) {
-  const rows = await db.payment.findMany({
-    where: { status: 'mismatch', order: { eventId } },
-    include: { order: true },
-    orderBy: { paidAt: 'asc' },
-  });
-  return rows.map((p) => ({
-    invoiceId: p.invoiceId,
-    amount: p.amount,
-    paidAmount: p.paidAmount,
-    paidAt: iso(p.paidAt),
-    order: {
-      lastName: p.order.lastName,
-      firstName: p.order.firstName,
-      phone: p.order.phone,
-      email: p.order.email,
-    },
-  }));
+  const [payments, orphans] = await Promise.all([
+    db.payment.findMany({
+      where: { status: 'mismatch', order: { eventId } },
+      include: { order: true },
+    }),
+    db.orphanPayment.findMany({
+      where: { order: { eventId } },
+      include: { order: true },
+    }),
+  ]);
+  const rows = [
+    ...payments.map((p) => ({ ...p, status: 'mismatch' as const })),
+    ...orphans.map((p) => ({
+      ...p,
+      status: 'orphan' as const,
+      amount: p.order.amount,
+    })),
+  ];
+  return rows
+    .sort((a, b) => (a.paidAt?.getTime() ?? 0) - (b.paidAt?.getTime() ?? 0))
+    .map((p) => ({
+      status: p.status,
+      invoiceId: p.invoiceId,
+      amount: p.amount,
+      paidAmount: p.paidAmount,
+      paidAt: iso(p.paidAt),
+      order: {
+        lastName: p.order.lastName,
+        firstName: p.order.firstName,
+        phone: p.order.phone,
+        email: p.order.email,
+      },
+    }));
 }

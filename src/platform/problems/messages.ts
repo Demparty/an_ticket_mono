@@ -23,3 +23,5 @@ export const fieldMessage = (code: FieldCode, params?: Params) =>
 
 export const detailText = (key: DetailKey, params?: Params) =>
   fill(MESSAGES.details[key], params);
+
+export const checkInTitles = MESSAGES.checkIn;

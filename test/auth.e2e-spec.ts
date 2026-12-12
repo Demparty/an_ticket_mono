@@ -9,6 +9,7 @@ import {
   createTestApp,
   resetDatabase,
   signIn,
+  signInBuyer,
   TEST_PASSWORD,
   type TestApp,
   type Tokens,
@@ -30,6 +31,112 @@ const me = (token: string) =>
   request(server).get('/v1/me').set('Authorization', `Bearer ${token}`);
 const refresh = (refreshToken: string) =>
   request(server).post('/v1/auth/refresh').send({ refreshToken });
+
+describe('buyer google auth (D-45)', () => {
+  it('signs buyer in with google id token and serves /auth/buyer/me', async () => {
+    const res = await request(server).post('/v1/auth/buyer/google').send({
+      idToken: 'test:{"sub":"g1","email":"Buyer@Example.mn","name":"Bat"}',
+    });
+    expect(res.status).toBe(200);
+    const data = bodyOf<{
+      data: { accessToken: string; buyer: { email: string } };
+    }>(res).data;
+    expect(data.buyer.email).toBe('buyer@example.mn');
+    const meRes = await request(server)
+      .get('/v1/auth/buyer/me')
+      .set('Authorization', `Bearer ${data.accessToken}`);
+    expect(meRes.status).toBe(200);
+    expect(meRes.body).toMatchObject({
+      data: { email: 'buyer@example.mn', name: 'Bat' },
+    });
+  });
+
+  it('rejects buyer routes without buyer token', async () => {
+    await request(server).get('/v1/auth/buyer/me').expect(401);
+  });
+
+  it('keys buyers by Google subject and keeps staff credentials separate', async () => {
+    const staff = await createStaff(prisma, 'admin');
+    const buyer = await signInBuyer(server, {
+      sub: 'google-user',
+      email: staff.email,
+    });
+    const changed = await signInBuyer(server, {
+      sub: 'google-user',
+      email: 'changed@example.mn',
+    });
+    const other = await signInBuyer(server, {
+      sub: 'other-user',
+      email: staff.email,
+    });
+    expect(changed.buyer.id).toBe(buyer.buyer.id);
+    expect(other.buyer.id).not.toBe(buyer.buyer.id);
+    expect((await me(buyer.accessToken).expect(401)).body).toMatchObject({
+      code: 'unauthenticated',
+    });
+    const staffToken = (await signIn(server, staff.email)).accessToken;
+    expect(
+      (
+        await request(server)
+          .get('/v1/auth/buyer/me')
+          .auth(staffToken, { type: 'bearer' })
+          .expect(401)
+      ).body,
+    ).toMatchObject({ code: 'unauthenticated' });
+  });
+
+  const buyerRefresh = (refreshToken: string) =>
+    request(server).post('/v1/auth/buyer/refresh').send({ refreshToken });
+
+  it('rotates the refresh token once, preserving the 30-day cap, and revokes on reuse', async () => {
+    const { accessToken, refreshToken, refreshTokenExpiresAt } =
+      await signInBuyer(server);
+    const session = await prisma.buyerSession.findFirstOrThrow();
+    expect(Date.parse(refreshTokenExpiresAt)).toBe(
+      session.absoluteExpiresAt.getTime(),
+    );
+    expect(
+      session.absoluteExpiresAt.getTime() - session.createdAt.getTime(),
+    ).toBeCloseTo(30 * 86400_000, -4);
+    const replies = await Promise.all([
+      buyerRefresh(refreshToken),
+      buyerRefresh(refreshToken),
+    ]);
+    expect(replies.map((res) => res.status).sort()).toEqual([200, 401]);
+    const success = replies.find((res) => res.status === 200);
+    if (!success) throw new Error('Missing refresh success');
+    expect(success.body).toMatchObject({ data: { refreshTokenExpiresAt } });
+    expect(replies.find((res) => res.status === 401)?.body).toMatchObject({
+      code: 'invalid_refresh_token',
+    });
+    await request(server)
+      .get('/v1/auth/buyer/me')
+      .auth(accessToken, { type: 'bearer' })
+      .expect(401);
+  });
+
+  it('closes buyer sessions on logout or expiry', async () => {
+    const buyer = await signInBuyer(server);
+    await request(server)
+      .post('/v1/auth/buyer/logout')
+      .auth(buyer.accessToken, { type: 'bearer' })
+      .expect(204);
+    expect(
+      (await buyerRefresh(buyer.refreshToken).expect(401)).body,
+    ).toMatchObject({ code: 'invalid_refresh_token' });
+    const next = await signInBuyer(server);
+    await prisma.buyerSession.updateMany({
+      data: { absoluteExpiresAt: new Date(Date.now() - 60_000) },
+    });
+    await request(server)
+      .get('/v1/auth/buyer/me')
+      .auth(next.accessToken, { type: 'bearer' })
+      .expect(401);
+    expect(
+      (await buyerRefresh(next.refreshToken).expect(401)).body,
+    ).toMatchObject({ code: 'invalid_refresh_token' });
+  });
+});
 
 describe('sign-in (D-17)', () => {
   it('signs in with any letter case and serves /me with the token', async () => {

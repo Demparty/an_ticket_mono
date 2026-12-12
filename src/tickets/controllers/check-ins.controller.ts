@@ -33,7 +33,9 @@ export class CheckInsController {
     @Body() body: unknown,
   ) {
     return {
-      data: await this.checkIns.check(principal, eventId, parseScan(body)),
+      data: await this.checkIns.check(principal, eventId, () =>
+        parseScan(body),
+      ),
     };
   }
 }

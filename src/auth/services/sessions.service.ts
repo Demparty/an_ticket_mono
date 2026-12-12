@@ -113,7 +113,7 @@ export class SessionsService {
   /** The caller behind a bearer token, or null: the session and staff are read fresh, so a revoke or disable bites at once. */
   async authenticate(accessToken: string): Promise<Principal | null> {
     const claims = this.tokens.verify(accessToken);
-    if (!claims) return null;
+    if (!claims || claims.kind !== 'staff') return null;
     const session = await this.prisma.staffSession.findUnique({
       where: { id: claims.sid },
       include: { staff: true },

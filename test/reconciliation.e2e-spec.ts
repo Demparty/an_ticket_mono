@@ -158,6 +158,38 @@ describe('reconciliation (p3-reconcile)', () => {
     });
   });
 
+  it('lists an orphan payment as read-only reconciliation', async () => {
+    const { orderId } = await order(await event());
+    await prisma.orphanPayment.create({
+      data: {
+        invoiceId: 'inv-orphan-list',
+        orderId,
+        paidAmount: 150_000,
+        paidAt: new Date('2026-12-11T10:00:00Z'),
+      },
+    });
+    const res = await as(adminToken).list().expect(200);
+    const rows = bodyOf<{
+      data: Array<{
+        status: string;
+        invoiceId: string;
+        amount: number;
+        paidAmount: number;
+        resolution: unknown;
+        order: { id: string };
+      }>;
+    }>(res).data;
+    const orphan = rows.find((row) => row.invoiceId === 'inv-orphan-list');
+    expect(orphan).toMatchObject({
+      status: 'orphan',
+      invoiceId: 'inv-orphan-list',
+      amount: 150_000,
+      paidAmount: 150_000,
+      resolution: null,
+      order: { id: orderId },
+    });
+  });
+
   it('issues by hand when seats fit, past the phone limit, and records who, when and why', async () => {
     const eventId = await event(6, 3);
     await order(eventId, { paid: true });

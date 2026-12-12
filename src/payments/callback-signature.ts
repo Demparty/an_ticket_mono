@@ -1,4 +1,5 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
+import { onlineSalesEnabled } from '../platform/online-sales.js';
 
 /** A signature further than this from our clock is refused (callback.md). */
 const MAX_SKEW_SECONDS = 5 * 60;
@@ -11,19 +12,25 @@ export class CallbackSignature {
   /** Several secrets while one is rotated out (callback.md); none → every callback is refused. */
   constructor(private readonly secrets: string[]) {}
 
-  /** VERIFY_WEBHOOK_SECRET, comma-separated during a rotation; required in production. */
+  /** VERIFY_WEBHOOK_SECRET, comma-separated during a rotation. */
   static fromEnv(env: NodeJS.ProcessEnv = process.env): CallbackSignature {
+    if (!onlineSalesEnabled(env)) return new CallbackSignature([]);
     const secrets = (env.VERIFY_WEBHOOK_SECRET ?? '')
       .split(',')
       .map((s) => s.trim())
       .filter(Boolean);
-    if (secrets.length === 0 && env.NODE_ENV === 'production')
-      throw new Error('VERIFY_WEBHOOK_SECRET is required in production');
+    if (
+      env.NODE_ENV === 'production' &&
+      (secrets.length === 0 || secrets.some((secret) => secret.length < 32))
+    )
+      throw new Error(
+        'VERIFY_WEBHOOK_SECRET must contain only secrets of at least 32 characters in production',
+      );
     return new CallbackSignature(secrets);
   }
 
   /** `rawUrl` is the request target as received: path and query, not decoded. */
-  isValid(header: unknown, rawUrl: string, now = new Date()): boolean {
+  isValid(header: unknown, rawUrl: string, now = new Date()): header is string {
     if (typeof header !== 'string') return false;
     const match = /^t=(\d{1,12}),s=([0-9a-f]{64})$/.exec(header.trim());
     if (!match) return false;

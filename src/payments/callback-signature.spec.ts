@@ -41,6 +41,18 @@ describe('CallbackSignature', () => {
     expect(() => CallbackSignature.fromEnv({ NODE_ENV: 'production' })).toThrow(
       'VERIFY_WEBHOOK_SECRET',
     );
+    expect(() =>
+      CallbackSignature.fromEnv({
+        NODE_ENV: 'production',
+        VERIFY_WEBHOOK_SECRET: 'short-secret',
+      }),
+    ).toThrow('VERIFY_WEBHOOK_SECRET');
+    expect(
+      CallbackSignature.fromEnv({
+        NODE_ENV: 'production',
+        VERIFY_WEBHOOK_SECRET: ` ${'a'.repeat(32)} , ${'b'.repeat(32)} `,
+      }).isValid(header('b'.repeat(32)), url, now),
+    ).toBe(true);
     expect(
       CallbackSignature.fromEnv({ VERIFY_WEBHOOK_SECRET: ' a , b ' }).isValid(
         header('b'),

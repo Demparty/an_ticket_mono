@@ -13,6 +13,6 @@ import { TicketLinks } from './ticket-links.js';
     CheckInService,
     { provide: TicketLinks, useFactory: () => TicketLinks.fromEnv() },
   ],
-  exports: [TicketsService],
+  exports: [TicketsService, TicketLinks],
 })
 export class TicketsModule {}

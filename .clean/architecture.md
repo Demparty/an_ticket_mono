@@ -28,8 +28,9 @@
 | Хавтас | Агуулга |
 |---|---|
 | `database/` | `PrismaService` (UTC session, асахдаа холбогдоно) |
-| `http/` | `request-id.ts` (`X-Request-Id`); `client-ip.ts` (дуудагчийн хаяг, IPv6 /64, HMAC түлхүүр `IpKeys`, D-42); `principal.ts` (`@Public`, `@Roles`, `@CurrentPrincipal`, үүргийн жагсаалт; guard нь `auth`-д) |
+| `http/` | `request-id.ts` (`X-Request-Id`); `client-ip.ts` (дуудагчийн хаяг, IPv6 /64, HMAC түлхүүр `IpKeys`, D-42); `principal.ts` (`@Public`, `@Roles`, `@CurrentPrincipal`); `buyer-principal.ts` (`@BuyerAuth`, `@CurrentBuyer`); guard нь `auth`-д |
 | `input/` | `body.ts` (`fieldOf`, текст, boolean, enum, бүхэл тоо, офсеттэй цаг); модулийн `dto/` эдгээрээр parse хийнэ |
+| `online-sales.ts` | `SALES_ENABLED` тохиргоо ба борлуулалт түр зогссон route-ийн хариу (D-47) |
 | `time/` | `ulaanbaatar.ts` (цагийг `+08:00`-аар буцаах) |
 | `crypto/` | `sha256.ts` (token, и-мэйлийг hash-аар хадгалах); `server-secret.ts` (`TICKET_TOKEN_SECRET`: тасалбарын холбоос ба IP түлхүүр) |
 | `problems/` | `Problem`, `ProblemFilter`, Монгол каталог `messages.mn.json` |
@@ -41,7 +42,7 @@
 | `platform` | framework glue | — | ✅ |
 | `health` | `/health`, `/version` | platform | ✅ |
 | `docs` | `/api/docs` сайт, бүлгээр татах гэрээ, guide | platform (`main.ts`, `app.env.ts` л дууддаг) | ✅ |
-| `auth` | ажилтны нэвтрэлт, JWT, session, ажилтны бүртгэл, глобал guard (EVENT-ийн томилгоо `events`-д) | platform | ✅ 1-р үе |
+| `auth` | ажилтны нэвтрэлт, бүртгэл, глобал guard; `buyer/` нь Google ID token, buyer бүртгэл ба тусдаа 30 хоногийн session (D-45, D-46) | platform | ✅ |
 | `events` | EVENT тохиргоо: огноо, багтаамж, захиалгын цонх, үнэ, хүний дээд тоо, түүх, шалгагчийн томилгоо (`staff` хүснэгтээс нэр, үүргийг уншина), суудлын тоолол `seats.ts` (`order` хүснэгтийг уншина; багтаамжийн доод хязгаар, сул суудал) | platform, auth; `order` хүснэгтийг зөвхөн уншина (`seats.ts`) | ✅ 1-р үе |
 | `orders` | нийтийн EVENT ба сул суудал, захиалагч таних (утас), нөөц, хүний лимит, IP хязгаар, захиалгын хувийн холбоос (EVENT-ийн мөрийг `events`-ийн `lockEvent`-ээр түгжинэ); `markPaid` тасалбарыг `tickets`-ээр олгоно, захиалгын хуудас тасалбаруудыг `tickets`-ээс авна, нэр оноох route | platform, events, tickets | ✅ 2-р үе |
 | `payments` | Verify.MN QPay нэхэмжлэх (`verify-mn.ts` client: `VERIFY_API_KEY`, `VERIFY_API_URL`; callback хаяг `PUBLIC_API_URL`, гарын үсэг `VERIFY_WEBHOOK_SECRET`), баталгаа тулгах (захиалгыг `orders.markPaid`-аар зарна), нөөц дуусгах job `HoldExpiry` (`orders.lapsedHolds`, `orders.expire`), админы тулгалт (`ReconciliationService`), idempotency, зөрсөн төлбөр | platform, orders | 🟡 3-р үе |

@@ -8,12 +8,12 @@ import {
   createTestApp,
   resetDatabase,
   signIn,
+  signInBuyer,
   type TestApp,
 } from './app.js';
 
 /**
- * Every operation in openapi.yaml, called as nobody, a checker and an admin: x-permission decides who passes
- * the guard (D-13). A new route without a matching @Roles fails here.
+ * Every operation in openapi.yaml: x-permission decides who passes the guard (D-13, D-45).
  */
 const METHODS = ['get', 'post', 'put', 'patch', 'delete'] as const;
 const operations = Object.entries(loadApiSpec().paths).flatMap(([path, item]) =>
@@ -61,10 +61,9 @@ describe('authorization matrix (x-permission)', () => {
     const url = `/v1${path
       .replace('{eventId}', event.id)
       .replace('{staffId}', checker.id)}`;
-    const call = async (email?: string) => {
+    const call = async (accessToken?: string) => {
       const req = request(server)[method](url);
-      if (!email) return (await req).status;
-      const { accessToken } = await signIn(server, email);
+      if (!accessToken) return (await req).status;
       return (await req.set('Authorization', `Bearer ${accessToken}`)).status;
     };
 
@@ -78,9 +77,16 @@ describe('authorization matrix (x-permission)', () => {
       return;
     }
     expect(await call()).toBe(401);
+    const buyer = await signInBuyer(server);
+    const buyerStatus = await call(buyer.accessToken);
+    if (roles.includes('buyer')) expect([401, 403]).not.toContain(buyerStatus);
+    else expect(buyerStatus).toBe(401);
     for (const staff of [checker, admin]) {
-      const status = await call(staff.email);
+      const status = await call(
+        (await signIn(server, staff.email)).accessToken,
+      );
       if (roles.includes(staff.role)) expect([401, 403]).not.toContain(status);
+      else if (roles.includes('buyer')) expect(status).toBe(401);
       else expect(status).toBe(403);
     }
   });

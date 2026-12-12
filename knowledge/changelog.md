@@ -5,6 +5,45 @@
 
 ## 2026-12-12
 
+### Борлуулалтгүй production горим (D-47)
+
+- `SALES_ENABLED=false`: Google buyer login/refresh, шинэ захиалга, төлбөр болон SMTP2GO-г идэвхгүй болгож,
+  staff, EVENT, QR, тайланг ажиллуулна. [Deploy заавар](../docs/DEPLOY-STAFF-OPERATIONS.md) нэмэв; шинэ migration байхгүй.
+- Админы өөрийн бүртгэл, сүүлийн идэвхтэй админ, EVENT-ийн багтаамжийг DB-ээс уншсан UUID-аар шалгадаг болгов.
+  Тайлан бодит огноогоор сунгасан графикийн хүрээг шалгадаг, хоосон тоон бүлгүүдийг хязгаарладаг болов.
+
+### Худалдан авагч Google auth шийдвэр (D-45, D-46)
+
+- Худалдан авагч захиалга өгөхдөө зөвхөн Google auth-оор нэвтэрнэ (бүртгэлгүй public урсгал биш). Admin/checker нь
+  staff email+нууц үгээр хэвээр, Google auth-гүй. Тасалбарын зочны token холбоос хэвээр public.
+- D-46: бүх Google account зөвшөөрнө, buyer session 30 хоног, утасны OTP/SMS шаардахгүй (D-19 формат хэвээр).
+  Backend Google гарын үсэг, audience, issuer, хугацааг шалгаж, `sub`-аар buyer-ийг танина. Buyer session staff-ээс
+  тусдаа; захиалга үүсгэх, харах, төлөх, нэр оноох API buyer эрх шаардана. Frontend-д `GOOGLE_CLIENT_IDS`-тай
+  ижил Web client ID ашиглана; бодит Google sign-in-г deploy орчинд шалгана.
+- Deploy: `20261212020000_buyer_google_auth` migration; хуучин захиалгыг Google бүртгэлтэй автоматаар холбохгүй.
+
+### SMTP2GO тасалбарын имэйл + Wire.MN шийдвэр
+
+- Төлбөр баталгаажсаны дараа тасалбарын холбоосыг SMTP2GO (`/v3/email/send`) API-аар илгээх код нэмэв: `Smtp2Go`,
+  `TicketEmailService`, `order.ticket_email_sent_at` (migration `20261212010000_order_ticket_email_sent_at`).
+  Давхар илгээхгүй; имэйл API алдаа төлбөрийг буцаахгүй, дараагийн paid-path дээр retry боломжтой.
+- Env: `SMTP2GO_API_KEY`, `SMTP2GO_SENDER` (prod заавал), optional `SMTP2GO_API_URL`.
+- Шийдвэр (D-32 шинэчлэл): Verify.MN Email биш, SMTP2GO. Шийдвэр (D-44): төлбөрийг Verify.MN биш Wire.MN-ээр хийх;
+  кодын migration одоогоор хийгдээгүй (`pay-wire-mn` task).
+
+### Нээлтийн үлдэгдэл: pay-orphan, ledger-low
+
+- `pay-orphan` (D-43): баталгаажсан PAID callback-ийн invoice order-той таарахгүй/ payment мөргүй тохиолдлыг
+  `orphan_payment`-д бүртгэнэ (migration `20261212000000_orphan_payment`), reconciliation/report-д харуулна; захиалга/тасалбар
+  өөрчлөхгүй.
+- `ledger-low`: prod-д `VERIFY_WEBHOOK_SECRET` ≥32 тэмдэгт; signed callback Verify.MN lookup 5 минутын dedupe;
+  check-in scope 404 body parse-аас өмнө; check-in title-ууд message catalog-д; seat тоолол `seatCounts()`-д нэгтгэсэн.
+
+### Нээлтийн өмнөх үлдэгдлийг бүртгэв
+
+- `docs/tasks.json`-д нээлтийн үлдсэн ажлууд бүртгэгдсэн; кодоор хаагдсан нь `pay-orphan`, `ledger-low`, `p4-email`.
+  Хүлээгдэж буй: `pay-wire-mn` (Wire.MN migration), `frontend-notify`, `deploy-prep`, `launch-verify-mn`, `decide-8-6-8-7`, `retention-job`.
+
 ### Агентын тохиргооны цэгцлэлт (`agent-config`)
 
 - `.agents/skills/` skill-ийн ганц гэр: `.windsurf/skills` ч `.claude/skills` шиг түүн рүү заасан нэг symlink, git-д.

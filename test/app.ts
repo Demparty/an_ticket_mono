@@ -2,7 +2,10 @@ import type { Server } from 'node:http';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test, type TestingModuleBuilder } from '@nestjs/testing';
 import request from 'supertest';
+import { GoogleIdTokenVerifier } from '../src/auth/buyer/google-id-token.js';
 import { hashPassword } from '../src/auth/password.js';
+import { fieldOf } from '../src/platform/input/body.js';
+import { Problem } from '../src/platform/problems/problem.js';
 import type { Role } from '../src/platform/http/principal.js';
 import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/app.setup.js';
@@ -15,7 +18,12 @@ export async function createTestApp(
   override: (builder: TestingModuleBuilder) => TestingModuleBuilder = (b) => b,
 ): Promise<TestApp> {
   const moduleRef = await override(
-    Test.createTestingModule({ imports: [AppModule] }),
+    Test.createTestingModule({ imports: [AppModule] })
+      .overrideProvider(GoogleIdTokenVerifier)
+      .useValue({ verify: verifyFakeGoogleToken } satisfies Pick<
+        GoogleIdTokenVerifier,
+        'verify'
+      >),
   ).compile();
   const app = moduleRef.createNestApplication<TestApp>();
   configureApp(app);
@@ -76,4 +84,44 @@ export async function signIn(
   if (res.status !== 200)
     throw new Error(`sign-in failed: ${String(res.status)}`);
   return bodyOf<{ data: Tokens }>(res).data;
+}
+
+export interface BuyerTokens extends Tokens {
+  refreshTokenExpiresAt: string;
+  buyer: { id: string; email: string; name: string | null };
+}
+
+/** Signs a buyer in through the test app's Google provider. */
+export async function signInBuyer(
+  server: Server,
+  profile: { sub: string; email: string; name?: string } = {
+    sub: 'buyer-sub-1',
+    email: 'buyer@example.mn',
+    name: 'Buyer',
+  },
+): Promise<BuyerTokens> {
+  const res = await request(server)
+    .post('/v1/auth/buyer/google')
+    .send({ idToken: `test:${JSON.stringify(profile)}` });
+  if (res.status !== 200)
+    throw new Error(`buyer sign-in failed: ${String(res.status)}`);
+  return bodyOf<{ data: BuyerTokens }>(res).data;
+}
+
+function verifyFakeGoogleToken(idToken: string) {
+  if (!idToken.startsWith('test:'))
+    return Promise.reject(new Problem(401, 'invalid_google_token'));
+  const profile: unknown = JSON.parse(idToken.slice('test:'.length));
+  const sub = fieldOf(profile, 'sub');
+  const email = fieldOf(profile, 'email');
+  const name = fieldOf(profile, 'name');
+  if (typeof sub !== 'string' || typeof email !== 'string')
+    return Promise.reject(new Problem(401, 'invalid_google_token'));
+  return Promise.resolve({
+    sub,
+    email: email.toLowerCase(),
+    emailVerified: true,
+    name: typeof name === 'string' ? name : null,
+    picture: null,
+  });
 }

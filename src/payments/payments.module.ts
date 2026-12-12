@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { EmailModule } from '../email/email.module.js';
 import { OrdersModule } from '../orders/orders.module.js';
 import { CallbackSignature } from './callback-signature.js';
 import { PublicPaymentsController } from './controllers/public-payments.controller.js';
@@ -11,7 +12,7 @@ import { VerifyMn } from './verify-mn.js';
 
 /** QPay through Verify.MN (phase 3): invoices, the paid callback, hold expiry and the admin's reconciliation. */
 @Module({
-  imports: [OrdersModule],
+  imports: [OrdersModule, EmailModule],
   controllers: [
     PublicPaymentsController,
     VerifyMnCallbackController,

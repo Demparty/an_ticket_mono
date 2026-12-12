@@ -1,10 +1,10 @@
 {
   "about": "Олон session үргэлжлэх ажлын дараалал. Session бүр passes=false эхний ажлыг авна; done_when биелж, pnpm verify ногоон болсны дараа л passes=true болгоно. Мөрийг нэгтгэх, дахин бичих, устгахгүй; үе бүтэн дуусахад roadmap-д ✅ тавиад жагсаалтыг хоослоно.",
-  "feature": "2-4-р үе: Захиалга, QPay төлбөр, тасалбар ба QR — backend (EVENT-PLAN.md «Хэрэгжүүлэх дараалал»; D-19…D-35)",
+  "feature": "Нээлтийн өмнөх үлдэгдэл (2026-12-12 бүтэн review ба ledger-ээс): p4-email ба доорх ажлууд. Хэрэглэгч/захиалагчийн шийдвэр хүлээдэг ажил «Хүлээнэ:»-ээр эхэлнэ",
   "tasks": [
     {
       "id": "p2-openapi",
-      "title": "OpenAPI гэрээ: нийтийн захиалга үүсгэх (овог, нэр, и-мэйл, утас, тоо) ба хувийн холбоосоор захиалгын төлөв харах; нийтийн EVENT-ийн мэдээлэл (нэр, цаг, үнэ, сул суудал, лимит)",
+      "title": "OpenAPI гэрээ: захиалга үүсгэх (овог, нэр, и-мэйл, утас, тоо) ба захиалгын төлөв харах; EVENT-ийн мэдээлэл (нэр, цаг, үнэ, сул суудал, лимит). [одоогийн хэрэгжилт public token; D-45-аар buyer Google auth руу шилжинэ]",
       "done_when": "openapi.yaml-д route, schema, алдааны код (sales_closed, sold_out, buyer_limit_reached г.м.) x-permission: null-тай; spectral ногоон; frontend-д мэдэгдсэн",
       "passes": true
     },
@@ -22,7 +22,7 @@
     },
     {
       "id": "p2-status",
-      "title": "Хувийн холбоосоор захиалгын төлөв, дуусах цаг харах; token-ийг зөвхөн hash-аар хадгална",
+      "title": "Захиалгын төлөв, дуусах цаг харах; token-ийг зөвхөн hash-аар хадгална (одоогийн public token; D-45-аар buyer auth болно)",
       "done_when": "e2e: зөв token захиалгаа харна, буруу token 404, өөр захиалгын мэдээлэл харагдахгүй; token log-д бичигдэхгүй",
       "passes": true
     },
@@ -99,12 +99,6 @@
       "passes": true
     },
     {
-      "id": "p4-email",
-      "title": "Verify.MN Email-ээр тасалбарын холбоос илгээх, давтах (§4) — D-32: Verify.MN-ийн хариу хүлээж байна, эхлүүлэхгүй",
-      "done_when": "Verify.MN загварын асуултын хариу ирж, шийдвэр гарсны дараа тодорхойлно",
-      "passes": false
-    },
-    {
       "id": "p5-openapi",
       "title": "Үүдний шалгалтын гэрээ: POST /events/{eventId}/check-ins, CheckIn хариу (D-36, D-37); frontend-д мэдэгдэх",
       "done_when": "openapi.yaml-д route, schema, жишээ; Spectral ногоон; frontend-д мэдэгдсэн",
@@ -163,6 +157,102 @@
       "title": "Агентын тохиргооны цэгцлэлт: .agents/skills ганц гэр, .claude/.windsurf symlink, vendor ignore, napkin → skill",
       "done_when": ".windsurf/skills ба .claude/skills хоёул .agents/skills руу symlink, git-д; prisma-* ignore .agents/skills/.gitignore-д; napkin хоосон; docs-links тест ногоон",
       "passes": true
+    },
+    {
+      "id": "buyer-google-auth",
+      "title": "Худалдан авагчийн Google auth (D-45/D-46): Buyer бүртгэл (google_sub/email/name), Google id_token verify (бүх Google account), buyer session 30 хоног (staff-ээс тусдаа), захиалга үүсгэх/харах endpoint-уудыг buyer auth-тай болгох; утас OTPгүй (D-19 хэвээр); тасалбарын зочны token холбоос хэвээр",
+      "done_when": "Google id_token-оор нэвтэрч buyer JWT авна; зөвхөн buyer auth-тай үед захиалга үүсгэнэ/өөрийн захиалгаа харна; admin/checker staff login хэвээр; guest ticket token холбоос ажиллана; OpenAPI/docs/env/tests шинэчлэгдсэн; pnpm verify ногоон",
+      "passes": true
+    },
+    {
+      "id": "staff-admin-uuid",
+      "title": "Өндөр — UUID-ийн үсгийн хэлбэрээс үл хамаарч өөрийн бүртгэл болон сүүлийн идэвхтэй админыг хамгаалах",
+      "done_when": "Ижил staff UUID-ийн зөвшөөрөгдсөн бүх үсгийн хэлбэрт өөрийгөө идэвхгүй болгох, эрхээ бууруулах, сүүлийн идэвхтэй админыг алдах үйлдэл 409; эрх ба бүртгэл өөрчлөгдөхгүйг e2e-ээр батална; pnpm verify ногоон",
+      "passes": true
+    },
+    {
+      "id": "event-capacity-uuid",
+      "title": "Өндөр — EVENT UUID-ийн үсгийн хэлбэрээс үл хамаарч багтаамжийн доод хязгаарыг мөрдүүлэх",
+      "done_when": "EVENT UUID-ийн зөвшөөрөгдсөн бүх үсгийн хэлбэрт багтаамжийг зарагдсан ба хүчинтэй нөөцийн нийлбэрээс доош бууруулахыг 422-оор татгалзаж, DB дахь багтаамж хэвээр үлдэнэ; e2e ба pnpm verify ногоон",
+      "passes": true
+    },
+    {
+      "id": "report-output-bounds",
+      "title": "Тайлангийн бодит графикийн хугацаа болон тасалбарын тооны тархалтыг хязгаарлах",
+      "done_when": "Борлуулалтын огноогоор сунгасан графикийн хязгаарыг bucket үүсгэхээс өмнө шалгана; том лимиттэй EVENT дээр бодит захиалгын тоонууд алдагдахгүй, хоосон bucket хязгаартай; OpenAPI ба тест шинэчлэгдсэн",
+      "passes": true
+    },
+    {
+      "id": "staff-ops-production",
+      "title": "Төлбөр, Google buyer auth, SMTP2GO-г түр зогсоосон production горим",
+      "done_when": "SALES_ENABLED=false үед провайдерийн тохиргоогүйгээр production app асна; борлуулалт ба buyer нэвтрэлт хаалттай, нийтийн EVENT, staff эрх, QR, тайлан ажиллана; production smoke test ба deploy заавар бэлэн",
+      "passes": true
+    },
+    {
+      "id": "p4-email",
+      "title": "Өндөр — SMTP2GO тасалбарын и-мэйл: зэрэг илгээлтийн давхардал болон алдааны дараах нөхөн илгээлт (§4, D-32)",
+      "done_when": "Зэрэгцээ paid үйлдлүүд нэг захиалгын и-мэйлийг зэрэг илгээхгүй; автомат ба гараар олголтын аль алинд илгээлт бүтэлгүйтвэл төлбөр, тасалбар хэвээр үлдэж, дахин оролдох ажил DB-д хадгалагдана; SMTP2GO амжилтыг баталгаажуулсны дараа л ticket_email_sent_at тэмдэглэнэ; fake SMTP2GO-той e2e ба pnpm verify ногоон",
+      "passes": false
+    },
+    {
+      "id": "pay-wire-mn",
+      "title": "Төлбөрийг Verify.MN-ээс Wire.MN руу шилжүүлэх (D-44): PaymentIntent/checkout урсгал, webhook signature/verify, env, OpenAPI, migration/schema, тестүүд; QR/тасалбарын хуудсын урсгалтай уялдуулах",
+      "done_when": "Wire.MN API-аар нэхэмжлэл/төлбөр үүснэ; webhook баталгаажуулж захиалга paid болно; reconciliation/idempotency/expiry Wire.MN-д таарсан; Verify.MN-тодорхой код/env/docs цэвэрлэгдсэн; pnpm verify ногоон",
+      "passes": false
+    },
+    {
+      "id": "pay-pending-recovery",
+      "title": "Өндөр — Wire.MN шилжилтээр webhook хүрээгүй хоцорсон төлбөрийг нөхөж тулгах",
+      "done_when": "Захиалга expired болсон ч pending төлбөрийг провайдераас нөхөж шалгана; webhook ирээгүй үед баталгаажсан төлбөрийг нэг удаа бүртгэж, дүн ба суудал/лимит таарвал тасалбар олгоно, үгүй бол админы тулгалтад гаргана; e2e ба pnpm verify ногоон",
+      "passes": false
+    },
+    {
+      "id": "pay-orphan",
+      "title": "Бүртгэлгүй төлбөр (ledger MEDIUM): callback-ийн нэхэмжлэх хадгалсантай таарахгүй эсвэл payment мөр байхгүй үед Verify.MN-ээс асууж, PAID бол `orphan_payment` хүснэгтэд бичих; тулгалтын жагсаалт ба Excel «Тулгалт»-д харуулах; payment мөргүй захиалгыг job дуусгахаас өмнө Verify.MN-ээс асуух боломжгүй тул invoice үүсгэхээс өмнө payment мөрийг нөөцлөх эсэхийг шийдэх (D-43)",
+      "done_when": "OpenAPI: ReconciliationCase-д orphan төрөл; migration; e2e: хаягдсан хоёр дахь invoice-ийн PAID callback → orphan мөр, тулгалт ба Excel-д гарна, захиалга өөрчлөгдөхгүй; payment мөргүй захиалгын callback 404 биш бүртгэгдэнэ; decisions.md-д шийдвэр",
+      "passes": true
+    },
+    {
+      "id": "ledger-low",
+      "title": "Ledger-ийн кодын жижиг үлдэгдэл: production-д `VERIFY_WEBHOOK_SECRET` ≥32 тэмдэгт; хүчинтэй callback 5 минутад давтагдвал Verify.MN-ийг нэг л удаа асуух; check-in-д scope 404 body 422-оос өмнө; шалгалтын `title` текстийг `messages.mn.json` руу; захиалгын тоололыг `events/seats.ts`-д нэгтгэж `heldSeats` ба reports `readCurrent`-ийг түүгээр",
+      "done_when": "app.env шалгалт ба unit тест; e2e: давтан callback нэг getInvoice; томилгоогүй EVENT-д буруу body 404; тоололын гурван газар нэг функц, reports e2e хэвээр ногоон; ledger-ийн мөрүүд Completed-д",
+      "passes": true
+    },
+    {
+      "id": "frontend-notify",
+      "title": "Хүлээнэ: frontend-д Google buyer auth, захиалга, Wire.MN checkout болон өмнөх 429/503, Problem code, Excel ба /tickets шүүлтүүрийн гэрээг дамжуулах",
+      "done_when": "Frontend багт OpenAPI өөрчлөлт мэдэгдсэн (огноо knowledge/changelog.md-д); buyer auth, checkout ба тасалбар харах урсгалыг нэгтгэсэн орчинд баталсан",
+      "passes": false
+    },
+    {
+      "id": "deploy-prep",
+      "title": "Хүлээнэ: Wire.MN, Google OAuth (GOOGLE_CLIENT_IDS), SMTP2GO, QR түлхүүр, public URL, CORS/proxy, migration ба нөөцлөлтийг deploy-д бэлдэх",
+      "done_when": "Staging дээр migration ба /health ногоон, proxy-ийн хязгаар болон Wire.MN webhook баталгаажсан; production env, API docs, сэргээх төлөвлөгөө баталгаажсан; нууц repo-д ороогүй",
+      "passes": false
+    },
+    {
+      "id": "launch-wire-mn",
+      "title": "Хүлээнэ: Google → захиалга → Wire.MN бодит төлбөр → SMTP2GO → QR → тайлан бүтэн туршилт",
+      "done_when": "Нэг зөвшөөрсөн бодит туршилтын захиалга paid болж зөв тооны тасалбар нэг удаа олгогдсон; SMTP2GO и-мэйл ирсэн, QR нэг удаа нэвтэрсэн, админы тайлангийн дүн таарсан",
+      "passes": false
+    },
+    {
+      "id": "decide-wire-contract",
+      "title": "Хүлээнэ: §8.6 Wire.MN төслийн эрх, checkout, webhook, төлөв лавлах болон төлбөрийн эцсийн төлөвийн гэрээг баталгаажуулах",
+      "done_when": "Wire.MN-ийн баталгаатай гэрээ, frontend-д нөлөөлөх өөрчлөлт, өмнөх гүйлгээний шилжилтийн нөхцөл §8 ба decisions.md-д бичигдсэн",
+      "passes": false
+    },
+    {
+      "id": "decide-8-7",
+      "title": "Хүлээнэ: §8.7 хувийн мэдээлэл хадгалах хугацаа ба хамрах өгөгдлийг захиалагчтай эцэслэх",
+      "done_when": "Хугацаа, хамрах өгөгдөл, тайланд үлдэх мэдээлэл ба нээлтийн шаардлага §8 ба decisions.md-д бичигдсэн",
+      "passes": false
+    },
+    {
+      "id": "retention-job",
+      "title": "Хүлээнэ (8.7-оос хамаарна): EVENT-ээс хойш N хоногийн дараа захиалагчийн овог, нэр, утас, и-мэйл, оролцогчийн нэрийг арилгаж тоон тайлан үлдээх job; хувийн мэдээлэл агуулсан log-ийн хугацаа",
+      "done_when": "decisions.md-д N; migration хэрэггүй бол тэмдэглэх; e2e: N хоногийн дараа захиалга ба тасалбарын хувийн талбар хоосон, тайлангийн тоо хэвээр; `/public/orders/{token}` арилгасан захиалгад юу буцаахыг гэрээнд",
+      "passes": false
     }
   ]
 }

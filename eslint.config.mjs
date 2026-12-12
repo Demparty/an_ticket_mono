@@ -13,7 +13,7 @@ const MODULE_DEPENDENCIES = {
   tickets: ['platform', 'events'],
   orders: ['platform', 'events', 'tickets'],
   payments: ['platform', 'orders'],
-  reports: ['platform', 'tickets'],
+  reports: ['platform', 'events', 'tickets'],
   docs: ['platform'],
   health: ['platform'],
 };

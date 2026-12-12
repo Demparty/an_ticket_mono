@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import type { Event } from '../../generated/prisma/client.js';
 import { seatsTaken } from '../../events/services/seats.js';
 import { PrismaService } from '../../platform/database/prisma.service.js';
+import { onlineSalesEnabled } from '../../platform/online-sales.js';
 import { Problem } from '../../platform/problems/problem.js';
 import { ulaanbaatarIso } from '../../platform/time/ulaanbaatar.js';
 
@@ -17,7 +18,10 @@ function publicView(event: Event, taken: number, now: Date) {
     availableSeats: Math.max(0, event.capacity - taken),
     salesOpenAt: ulaanbaatarIso(event.salesOpenAt),
     salesCloseAt: ulaanbaatarIso(event.salesCloseAt),
-    salesOpen: event.salesOpenAt <= now && now < event.salesCloseAt,
+    salesOpen:
+      onlineSalesEnabled() &&
+      event.salesOpenAt <= now &&
+      now < event.salesCloseAt,
   };
 }
 
